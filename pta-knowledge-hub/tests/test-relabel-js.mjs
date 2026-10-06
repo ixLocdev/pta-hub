@@ -61,6 +61,16 @@ ok( ptkIsPast( '2026-09-16', '2026-09-15' ) === false, 'tomorrow is not past' );
 ok( ptkIsPast( '', '2026-09-15' ) === false,           'no date is never past' );
 ok( ptkIsPast( 'nope', '2026-09-15' ) === false,       'garbage date is never past' );
 
+// ptkRowLook(): a school-colored wrapper's colors win; no wrapper means navy.
+const { ptkRowLook } = require( path.join( __dirname, '..', 'assets', 'js', 'newsletter-relabel.js' ) );
+const wrapAttrs = { 'data-ptk-numeral': '#b3262e', 'data-ptk-tag-bg': '#f7e3e4', 'data-ptk-tag-color': '#b3262e', 'data-ptk-past-numeral': '#6b6b6b' };
+const wrappedRow = { closest: ( sel ) => ( sel === '[data-ptk-numeral]' ? { getAttribute: ( k ) => wrapAttrs[ k ] || null } : null ) };
+const bareRow = { closest: () => null };
+ok( ptkRowLook( wrappedRow, false ).numeral === '#b3262e', 'wrapper color: a normal row takes the school color' );
+ok( ptkRowLook( wrappedRow, false ).tagBg === '#f7e3e4', 'wrapper color: tag background too' );
+ok( ptkRowLook( bareRow, false ).numeral === '#1a2f5c', 'no wrapper: normal row stays navy' );
+ok( ptkRowLook( bareRow, true ).numeral === '#6b6b6b', 'no wrapper: past row stays grey' );
+
 if ( failed ) {
     console.log( 'FAILED' );
     process.exit( 1 );

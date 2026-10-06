@@ -221,13 +221,14 @@ class PTK_Example_Newsletter {
     protected static function save_example( $post_id, array $blocks, array $photos ) {
         $school_name = wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES );
         $today       = current_time( 'Y-m-d' );
-        $theme       = class_exists( 'PTK_Newsletter_Builder' ) ? PTK_Newsletter_Builder::DEFAULT_THEME : 'harbor-navy';
+        $look        = PTK_Newsletter_Look::for_new();
 
         $rendered = PTK_Newsletter_Renderer::render( $blocks, array(
             'issue'         => 40,
             'date'          => $today,
             'today'         => $today,
-            'theme'         => $theme,
+            'theme'         => $look['theme'],
+            'ink'           => $look['ink'],
             'logo_url'      => '',
             'school_name'   => $school_name,
             'join_url'      => '',
@@ -250,7 +251,7 @@ class PTK_Example_Newsletter {
         }
 
         update_post_meta( $post_id, 'ptk_nl_date', $today );
-        update_post_meta( $post_id, 'ptk_nl_theme', $theme );
+        PTK_Newsletter_Look::store( $post_id, $look );
         update_post_meta( $post_id, 'ptk_nl_blocks', wp_slash( wp_json_encode( $blocks ) ) );
 
         if ( ! empty( $photos['first-week'] ) && class_exists( 'PTK_Share_Data' ) ) {

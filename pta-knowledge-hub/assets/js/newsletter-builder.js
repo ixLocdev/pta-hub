@@ -1081,7 +1081,8 @@
             nonce: ptkNlData.previewNonce,
             blocks: $('#ptk-nl-blocks-json').val(),
             issue: $('[name="ptk_nl_issue"]').val(),
-            date: $('[name="ptk_nl_date"]').val()
+            date: $('[name="ptk_nl_date"]').val(),
+            edit_id: $('[name="ptk_nl_edit_id"]').val() || 0
         }).done(function (response) {
             if (seq !== previewSeq) {
                 return; // A newer edit is already in flight — this reply is stale.

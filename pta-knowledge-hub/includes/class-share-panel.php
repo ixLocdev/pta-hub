@@ -438,6 +438,7 @@ class PTK_Share_Panel {
             'calendar_url'  => PTK_Newsletter_Data::sanitize_link_url( get_option( 'ptk_calendar_url', '' ) ),
             'news_url'      => PTK_Newsletter_Data::sanitize_link_url( get_option( 'ptk_news_url', '' ) ),
             'contact_email' => sanitize_email( (string) get_option( 'ptk_contact_email', '' ) ),
+            'look'          => PTK_Newsletter_Look::for_issue( $post_id ),
         );
 
         return array(
@@ -620,6 +621,8 @@ class PTK_Share_Panel {
             'calendar_url'  => $o['calendar_url'],
             'news_url'      => $o['news_url'],
             'contact_email' => $o['contact_email'],
+            'theme'         => $o['look']['theme'],
+            'ink'           => $o['look']['ink'],
         );
     }
 

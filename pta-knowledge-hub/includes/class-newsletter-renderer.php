@@ -103,7 +103,18 @@ class PTK_Newsletter_Renderer {
             isset( $opts['ink'] ) ? $opts['ink'] : ''
         );
 
-        $out = '<div style="background:' . esc_attr( self::$t['palette']['bg'] ) . ';">';
+        // The relabel script recolors event rows for the reader's own day. It used
+        // to hard-code navy; it now reads these, falling back to navy when absent,
+        // so Editorial with navy keeps its exact old markup.
+        $relabel = '';
+        $p       = self::$t['palette'];
+        if ( PTK_Newsletter_Theme::EDITORIAL !== self::$t['key'] || PTK_Newsletter_Theme::NAVY !== self::$t['ink'] ) {
+            $relabel = ' data-ptk-numeral="' . esc_attr( $p['primary'] ) . '"'
+                . ' data-ptk-tag-bg="' . esc_attr( $p['chip'] ) . '"'
+                . ' data-ptk-tag-color="' . esc_attr( $p['primary'] ) . '"'
+                . ' data-ptk-past-numeral="' . esc_attr( $p['small'] ) . '"';
+        }
+        $out = '<div' . $relabel . ' style="background:' . esc_attr( $p['bg'] ) . ';">';
 
         foreach ( $blocks as $block ) {
             if ( ! is_array( $block ) || empty( $block['type'] ) ) {

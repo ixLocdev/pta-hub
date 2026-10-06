@@ -145,6 +145,7 @@ class PTK_Newsletter_Linked_Post {
         $date  = (string) get_post_meta( $newsletter_id, 'ptk_nl_date', true );
 
         $title   = PTK_Newsletter_Email::subject( $blocks, array( 'issue' => $issue, 'date' => $date ) );
+        // Anchors and links do not depend on the issue's theme or color, so no look is passed.
         $content = self::linked_content( $blocks, $issue, $date, $permalink );
 
         $linked_id = (int) get_post_meta( $newsletter_id, self::META_LINKED_POST_ID, true );

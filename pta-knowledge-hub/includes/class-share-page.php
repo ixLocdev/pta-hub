@@ -167,6 +167,7 @@ class PTK_Share_Page {
         header( 'X-Robots-Tag: noindex, nofollow' );
         header( 'Referrer-Policy: strict-origin-when-cross-origin' );
 
+        $font_url = PTK_Newsletter_Theme::get( $ctx['opts']['look']['theme'] )['fonts_url_email'];
         $css = PTK_PLUGIN_URL . 'assets/css/share-page.css?ver=' . rawurlencode( PTK_VERSION );
         $js  = PTK_PLUGIN_URL . 'assets/js/share-page.js?ver=' . rawurlencode( PTK_VERSION );
         ?><!DOCTYPE html>
@@ -179,7 +180,7 @@ class PTK_Share_Page {
 <title><?php echo esc_html( $title ); ?></title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;600;700;800&amp;family=Newsreader:ital,opsz,wght@0,6..72,500;1,6..72,500&amp;display=swap">
+<link rel="stylesheet" href="<?php echo esc_attr( $font_url ); ?>">
 <link rel="stylesheet" href="<?php echo esc_url( $css ); ?>">
 </head>
 <body class="ptk-sp">

@@ -159,6 +159,25 @@ var PTK_ROW_PAST   = { opacity: '0.45', numeral: '#6b6b6b', tagBg: '#e6e3dc', ta
 var PTK_ROW_NORMAL = { opacity: '', numeral: '#1a2f5c', tagBg: '#f0eee7', tagColor: '#1a2f5c' };
 
 /**
+ * The colors for one row. A school-colored issue's wrapper carries them as
+ * data attributes; without a wrapper (navy Editorial, older issues) the
+ * constants above apply, exactly as before.
+ */
+function ptkRowLook( row, past ) {
+    var base = past ? PTK_ROW_PAST : PTK_ROW_NORMAL;
+    var wrap = row && row.closest ? row.closest( '[data-ptk-numeral]' ) : null;
+    if ( ! wrap ) {
+        return base;
+    }
+    return {
+        opacity: base.opacity,
+        numeral: past ? ( wrap.getAttribute( 'data-ptk-past-numeral' ) || base.numeral ) : wrap.getAttribute( 'data-ptk-numeral' ),
+        tagBg: past ? base.tagBg : ( wrap.getAttribute( 'data-ptk-tag-bg' ) || base.tagBg ),
+        tagColor: past ? base.tagColor : ( wrap.getAttribute( 'data-ptk-tag-color' ) || base.tagColor )
+    };
+}
+
+/**
  * For the reader's local "today": relabel every [data-event-date] tag, fade
  * past Coming up rows, and fade past announcement timeline rows.
  */
@@ -178,7 +197,7 @@ function ptkInitRelabel() {
         if ( ! row ) {
             return;
         }
-        var look    = ptkIsPast( date, today ) ? PTK_ROW_PAST : PTK_ROW_NORMAL;
+        var look    = ptkRowLook( row, ptkIsPast( date, today ) );
         var numeral = row.querySelector( '[data-event-numeral]' );
         row.style.opacity = look.opacity;
         if ( numeral ) {
@@ -208,5 +227,5 @@ if ( typeof document !== 'undefined' ) {
 
 // Export the pure function for node-based unit testing.
 if ( typeof module !== 'undefined' && module.exports ) {
-    module.exports = { ptkRelabelForDate: ptkRelabelForDate, ptkIsPast: ptkIsPast };
+    module.exports = { ptkRelabelForDate: ptkRelabelForDate, ptkIsPast: ptkIsPast, ptkRowLook: ptkRowLook };
 }

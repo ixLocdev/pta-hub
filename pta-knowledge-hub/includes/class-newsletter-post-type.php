@@ -42,7 +42,9 @@ class PTK_Newsletter_Post_Type {
         wp_enqueue_style( 'ptk-newsletter-public', PTK_PLUGIN_URL . 'assets/css/newsletter-public.css', array(), PTK_VERSION );
 
         // The other ten sites don't load the house fonts themselves.
-        wp_enqueue_style( 'ptk-newsletter-fonts', 'https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;600;700;800&family=Newsreader:ital,opsz,wght@0,6..72,500;1,6..72,500&display=swap', array(), null );
+        $issue_look = PTK_Newsletter_Look::for_issue( get_queried_object_id() );
+        $theme      = PTK_Newsletter_Theme::get( $issue_look['theme'] );
+        wp_enqueue_style( 'ptk-newsletter-fonts', $theme['fonts_url_page'], array(), null );
     }
 
     public static function register() {

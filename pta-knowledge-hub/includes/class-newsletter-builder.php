@@ -425,9 +425,16 @@ class PTK_Newsletter_Builder {
             $date = current_time( 'Y-m-d' );
         }
 
+        // An issue being edited previews in the look it was saved with.
+        $edit_id = isset( $_POST['edit_id'] ) ? absint( $_POST['edit_id'] ) : 0;
+        if ( $edit_id && ( 'pta_newsletter' !== get_post_type( $edit_id ) || ! current_user_can( 'edit_post', $edit_id ) ) ) {
+            $edit_id = 0;
+        }
+        $look = $edit_id ? PTK_Newsletter_Look::for_issue( $edit_id ) : PTK_Newsletter_Look::for_new();
+
         $html = PTK_Newsletter_Renderer::render(
             $blocks,
-            self::render_opts( $blocks, $issue, $date, array( 'preview_placeholders' => true ) )
+            self::render_opts( $blocks, $issue, $date, $look, array( 'preview_placeholders' => true ) )
         );
 
         wp_send_json_success( array( 'html' => $html ) );
@@ -490,7 +497,8 @@ class PTK_Newsletter_Builder {
      * @return int The saved post id.
      */
     private static function persist_newsletter( array $blocks, $issue, $date, $post_status, $edit_id ) {
-        $rendered = PTK_Newsletter_Renderer::render( $blocks, self::render_opts( $blocks, $issue, $date ) );
+        $look     = $edit_id ? PTK_Newsletter_Look::for_issue( $edit_id ) : PTK_Newsletter_Look::for_new();
+        $rendered = PTK_Newsletter_Renderer::render( $blocks, self::render_opts( $blocks, $issue, $date, $look ) );
 
         $title = sprintf( 'Newsletter No. %d — %s', $issue, date_i18n( 'F j, Y', strtotime( $date ) ) );
 
@@ -534,7 +542,7 @@ class PTK_Newsletter_Builder {
 
         update_post_meta( $post_id, 'ptk_nl_issue', $issue );
         update_post_meta( $post_id, 'ptk_nl_date', $date );
-        update_post_meta( $post_id, 'ptk_nl_theme', self::DEFAULT_THEME );
+        PTK_Newsletter_Look::store( $post_id, $look );
 
         // wp_slash() is REQUIRED here: update_post_meta() runs the value through
         // wp_unslash() internally, which would strip the backslashes out of the
@@ -557,12 +565,13 @@ class PTK_Newsletter_Builder {
      * @param array  $extra  Preview-only additions (e.g. preview_placeholders => true).
      * @return array
      */
-    private static function render_opts( array $blocks, $issue, $date, array $extra = array() ) {
+    private static function render_opts( array $blocks, $issue, $date, array $look, array $extra = array() ) {
         return array_merge( array(
             'issue'         => $issue,
             'date'          => $date,
             'today'         => current_time( 'Y-m-d' ),
-            'theme'         => self::DEFAULT_THEME,
+            'theme'         => $look['theme'],
+            'ink'           => $look['ink'],
             'logo_url'      => self::masthead_logo_url(),
             'school_name'   => self::school_name_from_blocks( $blocks ),
             // 4.3.0 "set it once" settings — every value already sanitized on

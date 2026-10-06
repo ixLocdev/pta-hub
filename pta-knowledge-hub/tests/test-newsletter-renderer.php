@@ -447,4 +447,13 @@ $form_news = PTK_Newsletter_Renderer::render( $base_blocks, array( 'issue' => 41
 ptk_test_ok( strpos( $form_news, 'Open the submission form' ) !== false, 'news CTA: a web form still says "Open the submission form"' );
 ptk_test_ok( strpos( $form_news, 'Questions? Email' ) !== false, 'news CTA: a form plus a contact email shows both' );
 
+// --- Editorial in a school color ------------------------------------------
+$red_opts = array( 'issue' => 39, 'date' => '2026-06-22', 'today' => '2026-06-22', 'theme' => 'harbor-navy', 'ink' => '#b3262e', 'logo_url' => '', 'school_name' => 'Northeast PTA' );
+$red_html = PTK_Newsletter_Renderer::render( $blocks, $red_opts );
+ptk_test_ok( false !== strpos( $red_html, '#b3262e' ), 'Editorial draws in the school color' );
+ptk_test_ok( false === strpos( $red_html, '#1a2f5c' ), 'and no navy is left' );
+ptk_test_ok( false !== strpos( $red_html, 'data-ptk-numeral="#b3262e"' ), 'the wrapper tells the relabel script the date color' );
+$navy_html = PTK_Newsletter_Renderer::render( $blocks, array( 'issue' => 39, 'date' => '2026-06-22', 'today' => '2026-06-22', 'theme' => 'harbor-navy', 'logo_url' => '', 'school_name' => 'Northeast PTA' ) );
+ptk_test_ok( false === strpos( $navy_html, 'data-ptk-numeral' ), 'navy Editorial carries no new attributes (byte-identical)' );
+
 ptk_test_done();

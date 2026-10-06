@@ -113,6 +113,38 @@ foreach ( $fixtures as $name => $blocks ) {
 }
 unset( $GLOBALS['ptk_fp_look'] );
 
+// School-color fingerprints (Editorial in red and in pale yellow). Recorded
+// by --record-colors once the renders have been looked at; until the file
+// exists this loop has nothing to check. Written to /tmp for a visual check.
+$color_file   = __DIR__ . '/fixtures/editorial-color-fingerprints.json';
+$color_prints = array();
+$color_pages  = array();
+foreach ( array( 'red' => '#b3262e', 'pale' => '#f2d64b' ) as $cname => $ink ) {
+    foreach ( $fixtures as $name => $blocks ) {
+        $blocks = PTK_Newsletter_Data::sanitize_blocks( $blocks );
+        $look   = array( 'theme' => 'harbor-navy', 'ink' => $ink );
+        $page   = PTK_Newsletter_Renderer::render( $blocks, array_merge( $page_opts, $look ) );
+        $color_prints[ "page:$name:$cname" ]  = hash( 'sha256', $page );
+        $color_prints[ "email:$name:$cname" ] = hash( 'sha256', PTK_Newsletter_Email::generate( $blocks, array_merge( $email_opts, $look ) ) );
+        if ( 'all-blocks' === $name ) {
+            $color_pages[ $cname ] = $page;
+        }
+    }
+}
+$fonts_page = PTK_Newsletter_Theme::get( 'harbor-navy' )['fonts_url_page'];
+foreach ( $color_pages as $cname => $page ) {
+    file_put_contents( "/tmp/ptk-$cname.html", '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="' . htmlspecialchars( $fonts_page ) . '"></head><body style="margin:0">' . $page . '</body></html>' );
+}
+if ( in_array( '--record-colors', $argv, true ) ) {
+    file_put_contents( $color_file, json_encode( $color_prints, JSON_PRETTY_PRINT ) . "\n" );
+    echo "Recorded " . count( $color_prints ) . " color fingerprints.\n";
+    exit( 0 );
+}
+$want_c = json_decode( (string) @file_get_contents( $color_file ), true );
+foreach ( (array) $want_c as $key => $hash ) {
+    ptk_test_ok( isset( $color_prints[ $key ] ) && $color_prints[ $key ] === $hash, "Editorial school color unchanged: $key" );
+}
+
 $file = __DIR__ . '/fixtures/editorial-fingerprints.json';
 
 if ( in_array( '--record', $argv, true ) ) {
