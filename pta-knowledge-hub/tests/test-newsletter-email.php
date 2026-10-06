@@ -120,5 +120,7 @@ ptk_test_ok( 0 === preg_match( '/<img/i', $hm ), 'still no images' );
 ptk_test_ok( 0 === preg_match( '/border-(left|right)\s*:/i', $hm ), 'no one-sided borders' );
 $ed = PTK_Newsletter_Email::generate( $blocks, $opts );
 ptk_test_ok( substr_count( $hm, 'href=' ) === substr_count( $ed, 'href=' ), 'same links in both themes' );
+ptk_test_ok( false !== strpos( $hm, 'Newsletter No.&nbsp;041' ) && false === strpos( $hm, '&#8470;' ), 'Hand-made masthead says "No." (Caveat has no numero sign)' );
+ptk_test_ok( false !== strpos( $hm, 'height:2px; line-height:2px; font-size:1px; background-color:#e4ded2' ), 'Hand-made masthead rule is a 2px hairline-colored line' );
 
 ptk_test_done();

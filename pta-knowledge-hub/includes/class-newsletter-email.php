@@ -346,6 +346,10 @@ class PTK_Newsletter_Email {
             ? 'Newsletter &#8470;&nbsp;' . esc_html( PTK_Share_Text::issue_label( $issue ) )
             : '';
 
+        if ( self::is_hand() && '' !== $issue_html ) {
+            $issue_html = 'Newsletter No.&nbsp;' . esc_html( PTK_Share_Text::issue_label( $issue ) );
+        }
+
         $html  = '<tr><td class="px" style="padding:28px 24px 12px;">';
         $html .= '<table role="presentation" cellpadding="0" cellspacing="0" width="100%"><tr>';
         $html .= '<td style="font-family:' . self::$t['email_sans'] . '; font-size:17px; line-height:22px; font-weight:800; letter-spacing:-0.01em; color:' . self::$t['email']['ink'] . ';">' . $name_html . '</td>';
@@ -355,7 +359,11 @@ class PTK_Newsletter_Email {
             $html .= '<td align="right" style="font-family:' . self::$t['email_serif'] . '; font-style:italic; font-size:15px; line-height:22px; font-weight:500; color:' . self::$t['email']['navy'] . '; white-space:nowrap;">' . $issue_html . '</td>';
         }
         $html .= '</tr></table></td></tr>';
-        $html .= '<tr><td class="px" style="padding:0 24px;"><div style="height:1px; line-height:1px; font-size:1px; background-color:' . self::$t['email']['ink'] . ';">&nbsp;</div></td></tr>';
+        if ( self::is_hand() ) {
+            $html .= '<tr><td class="px" style="padding:0 24px;"><div style="height:2px; line-height:2px; font-size:1px; background-color:' . self::$t['hand']['hairline'] . ';">&nbsp;</div></td></tr>';
+        } else {
+            $html .= '<tr><td class="px" style="padding:0 24px;"><div style="height:1px; line-height:1px; font-size:1px; background-color:' . self::$t['email']['ink'] . ';">&nbsp;</div></td></tr>';
+        }
 
         return $html;
     }
