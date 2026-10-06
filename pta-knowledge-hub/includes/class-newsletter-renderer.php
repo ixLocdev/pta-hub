@@ -598,15 +598,17 @@ class PTK_Newsletter_Renderer {
             $link_url  = isset( $card['link_url'] ) ? self::str( $card['link_url'] ) : '';
             $link_text = isset( $card['link_text'] ) ? self::str( $card['link_text'] ) : '';
 
-            $labeled = '' !== trim( $eyebrow );
-            if ( $labeled ) {
-                $rule = self::section_rule( $eyebrow );
-            } elseif ( $previous_unlabeled ) {
-                $rule = '<div style="height:1px;background:' . esc_attr( self::$t['palette']['hairline'] ) . ';margin-bottom:16px;"></div>';
-            } else {
-                $rule = self::section_rule( 'More news' );
+            if ( ! self::hand() ) {
+                $labeled = '' !== trim( $eyebrow );
+                if ( $labeled ) {
+                    $rule = self::section_rule( $eyebrow );
+                } elseif ( $previous_unlabeled ) {
+                    $rule = '<div style="height:1px;background:' . esc_attr( self::$t['palette']['hairline'] ) . ';margin-bottom:16px;"></div>';
+                } else {
+                    $rule = self::section_rule( 'More news' );
+                }
+                $previous_unlabeled = ! $labeled;
             }
-            $previous_unlabeled = ! $labeled;
 
             $anchor_id = self::anchor_id( $heading, '' !== trim( $eyebrow ) ? $eyebrow : 'story' );
             self::record_section( $anchor_id, '' !== trim( $heading ) ? $heading : ( '' !== trim( $eyebrow ) ? $eyebrow : 'More news' ), $body );
@@ -805,11 +807,7 @@ class PTK_Newsletter_Renderer {
         }
 
         if ( self::hand() ) {
-            $short = isset( $opts['school_name'] ) ? trim( preg_replace( '/\b(Elementary|School|PTA|PTO|PTSA|Parent|Teacher|Association|Organization)\b/i', '', self::str( $opts['school_name'] ) ) ) : '';
-            $short = trim( preg_replace( '/\s+/', ' ', $short ) );
-            if ( '' === $short && isset( $opts['school_name'] ) ) {
-                $short = trim( self::str( $opts['school_name'] ) );
-            }
+            $short = PTK_Newsletter_Theme::short_school_name( isset( $opts['school_name'] ) ? self::str( $opts['school_name'] ) : '' );
             return PTK_Newsletter_Handmade::footer( self::$t, '' !== trim( $signoff ) ? self::rich( $signoff ) : '', $valid_links, $short );
         }
 

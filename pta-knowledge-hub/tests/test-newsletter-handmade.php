@@ -55,4 +55,30 @@ foreach ( $editorial_sections as $s ) {
 }
 ptk_test_ok( false !== strpos( $html, 'Top story' ), 'the featured label is on the Polaroid' );
 ptk_test_ok( false === strpos( $html, '>' . 'Meet our new crossing guard' . '</figcaption>' ), 'alt text is never a caption' );
+
+// Long unbroken words wrap instead of clipping.
+$long   = str_repeat( 'W', 40 );
+$long_h = PTK_Newsletter_Renderer::render( array(
+    array( 'type' => 'announcement', 'data' => array( 'headline' => $long ) ),
+    array( 'type' => 'events', 'data' => array( 'rows' => array( array( 'date' => '2026-10-20', 'title' => $long, 'desc' => '' ), array( 'date' => '', 'title' => 'No date', 'desc' => '' ) ) ) ),
+), array_merge( $page_opts, array( 'theme' => 'hand-made', 'ink' => '#1a2f5c' ) ) );
+ptk_test_ok( false !== strpos( $long_h, $long ), 'long text rendered' );
+ptk_test_ok( false !== strpos( $long_h, 'overflow-wrap:anywhere;word-break:break-word;' ), 'sections wrap long words' );
+ptk_test_ok( false !== strpos( $long_h, '<div style="min-width:0;"><span data-event-date' ), 'event text column can shrink' );
+ptk_test_ok( 1 === substr_count( $long_h, '>?</span>' ), 'undated event shows ? in the circle' );
+ptk_test_ok( false !== strpos( $long_h, 'color:#111111;background:#ffd23f' ) || false !== strpos( $long_h, 'color:#2a2a2a;background:#ffd23f' ), 'text on tape uses the dark text color' );
+
+// Past chips match what the relabel script paints.
+ptk_test_ok( false !== strpos( $html, 'color:#4a4a4a;background:#e6e3dc;' ), 'past chip uses relabel colors' );
+
+// A card with only a half link renders nothing; greeting is not a <p>.
+$mixed = PTK_Newsletter_Renderer::render( array(
+    array( 'type' => 'header', 'data' => array( 'school_name' => 'X PTA', 'greeting' => 'Hi families' ) ),
+    array( 'type' => 'story_cards', 'data' => array( 'cards' => array(
+        array( 'link_url' => 'https://example.org/x' ),
+        array( 'heading' => 'Real card' ),
+    ) ) ),
+), array_merge( $page_opts, array( 'theme' => 'hand-made', 'ink' => '#1a2f5c' ) ) );
+ptk_test_ok( 1 === substr_count( $mixed, 'Real card' ) && 1 === substr_count( $mixed, 'box-shadow:0 2px 8px rgba(0,0,0,0.08)' ), 'empty story card skipped' );
+ptk_test_ok( false === strpos( $mixed, '<p' ), 'no <p> in the Hand-made greeting' );
 ptk_test_done();

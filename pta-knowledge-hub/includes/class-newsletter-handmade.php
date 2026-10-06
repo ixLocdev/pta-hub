@@ -23,14 +23,14 @@ class PTK_Newsletter_Handmade {
 
     /** One section on the paper. */
     private static function section( $t, $inner, $attrs = '', $padding = '30px 20px' ) {
-        return '<div' . $attrs . ' style="font-family:' . $t['font_sans'] . ';color:' . esc_attr( $t['hand']['text'] ) . ';background:' . esc_attr( $t['hand']['paper'] ) . ';padding:' . $padding . ';box-sizing:border-box;overflow:hidden;">'
+        return '<div' . $attrs . ' style="font-family:' . $t['font_sans'] . ';color:' . esc_attr( $t['hand']['text'] ) . ';background:' . esc_attr( $t['hand']['paper'] ) . ';padding:' . $padding . ';box-sizing:border-box;overflow:hidden;overflow-wrap:anywhere;word-break:break-word;">'
             . '<div style="max-width:760px;margin:0 auto;">' . $inner . '</div></div>';
     }
 
     /** A handwritten heading. */
-    private static function hand_heading( $t, $text, $size = 40, $tag = 'h2', $color = '' ) {
+    private static function hand_heading( $t, $text, $size = 40, $color = '' ) {
         $color = '' !== $color ? $color : $t['hand']['text'];
-        return '<' . $tag . ' style="font-family:' . $t['font_hand'] . ';font-weight:700;font-size:' . (int) $size . 'px;line-height:0.95;margin:0 0 16px;color:' . esc_attr( $color ) . ';">' . esc_html( $text ) . '</' . $tag . '>';
+        return '<h2 style="font-family:' . $t['font_hand'] . ';font-weight:700;font-size:' . (int) $size . 'px;line-height:0.95;margin:0 0 16px;color:' . esc_attr( $color ) . ';">' . esc_html( $text ) . '</h2>';
     }
 
     /** A strip of tape across the top edge of a note. */
@@ -47,6 +47,11 @@ class PTK_Newsletter_Handmade {
     /** A slightly tilted hand-drawn rule, full width. */
     private static function rule( $t, $rotate = -0.4, $margin = '18px 0 0' ) {
         return '<div aria-hidden="true" style="height:2px;background:' . esc_attr( $t['hand']['ink'] ) . ';opacity:0.25;border-radius:2px;margin:' . $margin . ';transform:rotate(' . (float) $rotate . 'deg);"></div>';
+    }
+
+    /** A link worth drawing: both a usable URL and some text. */
+    private static function has_link( $url, $text ) {
+        return '' !== trim( $text ) && '' !== trim( esc_url( $url ) );
     }
 
     /** The round ink button. */
@@ -98,7 +103,7 @@ class PTK_Newsletter_Handmade {
             $in .= '<div style="font-size:14px;line-height:1.5;color:' . esc_attr( $h['muted'] ) . ';">' . implode( ' · ', $bits ) . '</div>';
         }
         if ( '' !== trim( $greeting_html ) ) {
-            $in .= '<p style="font-size:16px;line-height:1.65;color:' . esc_attr( $h['muted'] ) . ';margin:16px 0 0;max-width:620px;">' . $greeting_html . '</p>';
+            $in .= '<div style="font-size:16px;line-height:1.65;color:' . esc_attr( $h['muted'] ) . ';margin:16px 0 0;max-width:620px;">' . $greeting_html . '</div>';
         }
         $in .= self::rule( $t );
 
@@ -146,7 +151,7 @@ class PTK_Newsletter_Handmade {
 
                 $date_style = 'font-family:' . $t['font_hand'] . ';font-weight:700;font-size:22px;line-height:1.1;color:' . esc_attr( $h['ink'] ) . ';min-width:110px;';
                 if ( $deadline ) {
-                    $date_style .= 'background:' . esc_attr( $h['tape_hex'] ) . ';padding:0 8px;';
+                    $date_style .= 'color:' . esc_attr( $h['text'] ) . ';background:' . esc_attr( $h['tape_hex'] ) . ';padding:0 8px;';
                 }
                 $row_style = 'display:flex;flex-wrap:wrap;gap:2px 16px;align-items:baseline;padding:6px 0;' . ( $past ? 'opacity:0.45;' : '' );
 
@@ -158,7 +163,7 @@ class PTK_Newsletter_Handmade {
             $in .= '</div>';
         }
 
-        if ( '' !== trim( $btn_text ) && '' !== trim( esc_url( $btn_url ) ) ) {
+        if ( self::has_link( $btn_url, $btn_text ) ) {
             $in .= '<div style="margin-top:18px;">' . self::button( $t, $btn_url, $btn_text ) . '</div>';
         }
 
@@ -187,17 +192,21 @@ class PTK_Newsletter_Handmade {
             $tilt  = $tilts[ $i % 4 ];
 
             $in .= '<div data-event-row style="display:flex;gap:16px;align-items:center;padding:10px 0;' . ( $past ? 'opacity:0.45;' : '' ) . '">';
+            if ( '' === $row['month'] ) {
+                // No readable date: a "?" in the ring keeps the row aligned.
+                $row['day'] = '?';
+            }
             $in .= '<div data-event-numeral style="font-family:' . $t['font_hand'] . ';font-weight:700;color:' . esc_attr( $color ) . ';border:2px solid currentColor;border-radius:50%;width:60px;height:60px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:0.85;flex:0 0 auto;text-align:center;transform:rotate(' . (int) $tilt . 'deg);">';
             if ( '' !== $row['month'] ) {
                 $in .= '<span style="font-size:15px;">' . esc_html( $row['month'] ) . '</span>';
             }
-            $in .= '<span style="font-size:' . ( '' !== $row['month'] ? 30 : 20 ) . 'px;">' . esc_html( $row['day'] ) . '</span>';
+            $in .= '<span style="font-size:30px;">' . esc_html( $row['day'] ) . '</span>';
             $in .= '</div>';
 
             $chip_style = 'display:inline-block;font-family:' . $t['font_hand'] . ';font-weight:700;font-size:18px;line-height:1.3;'
                 . ( $past
-                    ? 'color:' . $h['muted'] . ';background:' . $h['hairline'] . ';'
-                    : 'color:' . $h['ink'] . ';background:' . $h['tape_hex'] . ';' )
+                    ? 'color:#4a4a4a;background:#e6e3dc;'
+                    : 'color:' . $h['text'] . ';background:' . $h['tape_hex'] . ';' )
                 . 'padding:0 8px;transform:rotate(-2deg);';
 
             $in .= '<div style="min-width:0;">';
@@ -237,7 +246,7 @@ class PTK_Newsletter_Handmade {
         if ( '' !== trim( $body_html ) ) {
             $in .= '<div style="font-size:16px;line-height:1.6;color:#444444;max-width:620px;">' . $body_html . '</div>';
         }
-        if ( '' !== trim( $link_url ) && '' !== trim( $link_text ) ) {
+        if ( self::has_link( $link_url, $link_text ) ) {
             $in .= '<p style="margin:12px 0 0;">' . self::link( $t, $link_url, $link_text, 15 ) . '</p>';
         }
 
@@ -255,6 +264,13 @@ class PTK_Newsletter_Handmade {
         $tapes = array( array( 50, 2, 16 ), array( 50, -3, 16 ), array( 50, 1, 16 ) );
 
         $in = '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:26px 18px;align-items:start;">';
+        $cards = array_values( array_filter( $cards, function ( $c ) {
+            return '' !== trim( $c['label'] . $c['heading'] . $c['body_html'] . $c['image_html'] ) || self::has_link( $c['link_url'], $c['link_text'] );
+        } ) );
+        if ( empty( $cards ) ) {
+            return '';
+        }
+
         foreach ( array_values( $cards ) as $i => $c ) {
             $n = '';
             if ( '' !== trim( $c['label'] ) ) {
@@ -269,7 +285,7 @@ class PTK_Newsletter_Handmade {
             if ( '' !== $c['image_html'] ) {
                 $n .= '<div style="margin-top:10px;">' . $c['image_html'] . '</div>';
             }
-            if ( '' !== trim( $c['link_url'] ) && '' !== trim( $c['link_text'] ) ) {
+            if ( self::has_link( $c['link_url'], $c['link_text'] ) ) {
                 $n .= '<div style="margin-top:8px;">' . self::link( $t, $c['link_url'], $c['link_text'], 14 ) . '</div>';
             }
             $in .= self::note( $t, $n, $tilts[ $i % 3 ], '18px', ' id="' . esc_attr( $c['anchor_id'] ) . '"', $tapes[ $i % 3 ] );
@@ -287,7 +303,7 @@ class PTK_Newsletter_Handmade {
     public static function quick_notes( $t, $anchor_id, $label, $items ) {
         $h = $t['hand'];
 
-        $in = self::hand_heading( $t, $label, 34, 'h2' );
+        $in = self::hand_heading( $t, $label, 34 );
         $in .= '<div style="display:grid;gap:12px;max-width:700px;">';
         foreach ( $items as $n ) {
             $in .= '<div style="display:flex;gap:12px;align-items:flex-start;">';
@@ -299,7 +315,7 @@ class PTK_Newsletter_Handmade {
             if ( '' !== trim( $n['body_html'] ) ) {
                 $in .= '<div style="font-size:14px;line-height:1.55;color:' . esc_attr( $h['muted'] ) . ';">' . $n['body_html'] . '</div>';
             }
-            if ( '' !== trim( $n['link_url'] ) && '' !== trim( $n['link_text'] ) ) {
+            if ( self::has_link( $n['link_url'], $n['link_text'] ) ) {
                 $in .= '<div style="margin-top:4px;">' . self::link( $t, $n['link_url'], $n['link_text'], 14 ) . '</div>';
             }
             $in .= '</div></div>';

@@ -53,6 +53,28 @@ class PTK_Newsletter_Theme {
         'tape_hex' => '#ffd23f',
     );
 
+    /**
+     * The short name a school goes by in "See you around ...!": the full name
+     * without Elementary, School, PTA, PTO, PTSA, Parent, Teacher,
+     * Association, Organization or Council, and without connector words
+     * (of, the, at, and, for) or a stray 's / punctuation left at either end.
+     * Fewer than 2 characters left means the full name (trimmed).
+     */
+    public static function short_school_name( $name ) {
+        $full  = trim( preg_replace( '/\s+/', ' ', (string) $name ) );
+        $short = preg_replace( '/\b(Elementary|School|PTA|PTO|PTSA|Parent|Teacher|Association|Organization|Council)\b/i', ' ', $full );
+        $short = preg_replace( "/[\x{2019}']s\b/u", '', $short );
+        $short = preg_replace( '/\s+/', ' ', $short );
+        $short = trim( $short, " \t,.;:-\x{2013}\x{2014}&" );
+        do {
+            $before = $short;
+            $short  = preg_replace( '/^(of|the|at|and|for)\b[\s,.;:-]*/i', '', $short );
+            $short  = preg_replace( '/[\s,.;:-]*\b(of|the|at|and|for)$/i', '', $short );
+            $short  = trim( $short, " \t,.;:-\x{2013}\x{2014}&" );
+        } while ( $short !== $before );
+        return ( function_exists( 'mb_strlen' ) ? mb_strlen( $short ) : strlen( $short ) ) < 2 ? $full : $short;
+    }
+
     public static function keys() {
         return array( self::EDITORIAL, self::HANDMADE );
     }

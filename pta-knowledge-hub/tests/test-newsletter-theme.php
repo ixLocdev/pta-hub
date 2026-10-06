@@ -67,4 +67,20 @@ ptk_test_ok( false !== strpos( $h['fonts_url_page'], 'Caveat' ) && false !== str
 ptk_test_ok( false !== strpos( $h['email_hand'], 'Georgia' ), 'Hand-made email handwriting falls back to Georgia' );
 ptk_test_ok( false !== strpos( $h['fonts_url_email'], 'Caveat' ), 'Hand-made email loads Caveat' );
 
+
+// Short school name for the Hand-made sign-off.
+foreach ( array(
+    'Northeast Elementary PTA'     => 'Northeast',
+    'PTA of Lincoln Elementary'    => 'Lincoln',
+    "Lincoln PTA's"                => 'Lincoln',
+    'Lincoln School District PTA'  => 'Lincoln District',
+    'School of the Arts'           => 'Arts',
+    'The Grove Elementary School PTO' => 'Grove',
+    '  Oak   Park  PTSA '          => 'Oak Park',
+    'PTA'                          => 'PTA',
+    'Parent Teacher Association'   => 'Parent Teacher Association',
+    ''                             => '',
+) as $in => $want ) {
+    ptk_test_ok( PTK_Newsletter_Theme::short_school_name( $in ) === $want, "short_school_name('$in') = '$want'" );
+}
 ptk_test_done();
