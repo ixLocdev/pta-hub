@@ -77,8 +77,8 @@ colors become derived from the school's color (`ptk_share_bg_color`, default
 
 | Today | Becomes |
 |---|---|
-| `primary` `#1a2f5c` (announcement band, masthead school name, Join link, event numerals, § marks, buttons, links) | **band** = the school color made readable *as a background under white text* (`readable_pair( school, '#ffffff' )`, which darkens a pale color until white reads at 4.5:1). The same value is used for the other `primary` uses on white. |
-| `on_navy` `#cfd8e3` (the band's softer body text) | the band color mixed toward white, checked at 4.5:1 against the band; if no mix passes, white. For navy it must come out exactly `#cfd8e3`, so the mix is defined as "the stored Editorial value when the school color is the default navy, otherwise derived". |
+| `primary` `#1a2f5c` (announcement band, masthead school name, Join link, event numerals, § marks, buttons, links, event pills on `chip`) | **band** = `readable_pair( school, '#f0eee7' )`: the school color, darkened only if it does not reach 4.5:1 against `chip`, the darkest light background `primary` sits on. Anything readable on `chip` is also readable on white, and white text on it reads too (contrast is symmetric). Navy passes unchanged. Output normalized to lowercase `#rrggbb`. |
+| `on_navy` `#cfd8e3` (the band's softer body text) | If band is exactly `#1a2f5c`: the literal `#cfd8e3` (today's value; it is not an exact tint of navy, so no formula reproduces it). Otherwise: start at the band mixed 75% toward white (each channel `c + 0.75 × (255 − c)`, rounded), and while its contrast against the band is under 4.5:1, move a further 5% toward white; white is the limit. |
 | `accent` `#ffd166` (the band's yellow date) | kept, if it reads at 4.5:1 against the band; otherwise white. |
 | `emphasis`, `bg`, `surface`, `text`, `muted`, `hairline`, `small`, `chip` | unchanged. |
 
@@ -196,11 +196,17 @@ The Builder preview loads both, added beside the Builder's existing
 - The color is remembered the same way, in new post meta `ptk_nl_ink`: a new
   issue stores the school's current color; an existing issue keeps its stored
   value; an issue with no `ptk_nl_ink` (everything sent before this change) is
-  read as the default navy, which is what it was sent in. Every render, email
-  and share-square call for an issue passes that issue's own ink, never the
-  school's current color. The square's cache hash suffix (below) includes the
-  ink as well as the theme, and is empty only for Editorial with the default
-  navy.
+  read as the default navy, which is what it was sent in. A blank or malformed
+  `ptk_nl_ink` resolves the same way. Every newsletter-page render and email
+  for an issue passes that issue's own ink, never the school's current color
+  (the email's internal `last_sections()` render passes the same theme and ink).
+  The example newsletter writes `ptk_nl_ink` from the school's current color,
+  beside its `ptk_nl_theme` line.
+- **The share square is the exception and keeps today's behavior:** its
+  background is still the school's *current* square color, as now, and an
+  uploaded custom square is untouched. Only its theme comes from the issue.
+  So an old Editorial issue whose school later changed color has a navy page and
+  a square in the new color, exactly as today.
 - Every render call site passes the issue's theme:
   `class-newsletter-builder.php` (preview, about line 428, and save via
   `render_opts()`, which today hard-codes the theme), `class-newsletter-email.php`
@@ -224,13 +230,12 @@ from the theme's font families. The email's own internal
 5) through new private helpers; Editorial's code path is untouched. Its caller
 `ensure_square( $post_id, $args )` reads the issue's theme from the post's
 `ptk_nl_theme` and passes it on. The square is cached by an inputs hash
-(`PTK_Share_Data::square_inputs_hash()` plus the photo pair); the theme key must
-be appended to that hash at the `ensure_square()` call site, the same way the
-photo pair is (the unit-tested `square_inputs_hash()` signature does not change),
-so a Hand-made issue
-never reuses an Editorial square. For Editorial with the default navy the
-appended part is empty, so existing hashes do not change and no existing square
-is regenerated.
+(`PTK_Share_Data::square_inputs_hash()` plus the photo pair). The hash already
+includes the background color. The theme key is appended at the
+`ensure_square()` call site, the same way the photo pair is (the unit-tested
+`square_inputs_hash()` signature does not change), and only when the theme is
+not `harbor-navy`. So a Hand-made issue never reuses an Editorial square, and
+existing Editorial hashes do not change, so no existing square is regenerated.
 
 ## 7. Error handling
 
@@ -254,7 +259,9 @@ is regenerated.
    with the Mac's own PHP + GD. They are recorded **before** the refactor and
    committed as a test fixture under `tests/` with a script that re-checks them.
    After each stage, Editorial output must match. Normalize nothing that could
-   hide a real difference.
+   hide a real difference. After stage 2b, record a second set for one non-navy
+   color (red `#b3262e`) and one pale color (`#f2d64b`) to freeze the derived
+   colors from then on.
 2. **Unit tests** (plain PHP, `tests/`): theme registry (unknown key gives
    Editorial; Hand-made ink is contrast-guarded; Editorial with navy equals the
    old constants exactly; Editorial with a pale school color gives a band that
