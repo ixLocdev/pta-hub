@@ -191,7 +191,9 @@ from the theme's font families. The email's own internal
 `ensure_square( $post_id, $args )` reads the issue's theme from the post's
 `ptk_nl_theme` and passes it on. The square is cached by an inputs hash
 (`PTK_Share_Data::square_inputs_hash()` plus the photo pair); the theme key must
-be appended to that hash the same way the photo pair is, so a Hand-made issue
+be appended to that hash at the `ensure_square()` call site, the same way the
+photo pair is (the unit-tested `square_inputs_hash()` signature does not change),
+so a Hand-made issue
 never reuses an Editorial square. For Editorial the appended part is empty, so
 existing hashes do not change and no Editorial square is regenerated.
 
