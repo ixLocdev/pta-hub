@@ -27,6 +27,7 @@ require_once dirname( __FILE__ ) . '/class-focal-point.php';
 require_once __DIR__ . '/class-share-color.php';
 require_once __DIR__ . '/class-share-text.php';
 require_once __DIR__ . '/class-newsletter-theme.php';
+require_once __DIR__ . '/class-newsletter-handmade.php';
 
 class PTK_Newsletter_Renderer {
 
@@ -216,6 +217,19 @@ class PTK_Newsletter_Renderer {
             $date_html .= '<div>' . esc_html( $summary ) . '</div>';
         }
 
+        if ( self::hand() ) {
+            $issue_line = '';
+            if ( '' !== trim( self::str( $issue ) ) ) {
+                // Caveat has no "№" glyph, so the handwritten line says "No.".
+                $issue_line = 'Newsletter No. ' . PTK_Share_Text::issue_label( self::str( $issue ) ) . ( '' !== $year ? ' · ' . $year : '' );
+            }
+            return PTK_Newsletter_Handmade::header(
+                self::$t, $school_name, $join_url, isset( $join_text ) ? $join_text : '', $issue_line,
+                $headline, $date_display, $summary, $logo_url,
+                '' !== trim( $greeting ) ? self::rich( $greeting ) : ''
+            );
+        }
+
         $html  = '<div data-ptk-block="' . esc_attr( 'header' ) . '" style="font-family:' . self::$t['font_sans'] . ';color:' . esc_attr( self::$t['palette']['text'] ) . ';background:' . esc_attr( self::$t['palette']['surface'] ) . ';padding:32px 20px;border-bottom:1px solid ' . esc_attr( self::$t['palette']['hairline'] ) . ';box-sizing:border-box;">';
         $html .= '<div style="max-width:840px;margin:0 auto;">';
         $html .= '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:24px;flex-wrap:wrap;">';
@@ -292,6 +306,18 @@ class PTK_Newsletter_Renderer {
 
         $has_text  = '' !== trim( $text );
         $has_after = ! empty( $rows ) || $has_button;
+
+        if ( self::hand() ) {
+            $states = ! empty( $rows ) ? PTK_Newsletter_Data::timeline_states( $rows, $today ) : array();
+            $dates  = array();
+            foreach ( $rows as $r ) {
+                $dates[] = self::format_timeline_date( $r['date'] );
+            }
+            return PTK_Newsletter_Handmade::announcement(
+                self::$t, $when, $headline, $has_text ? self::rich( $text ) : '',
+                $rows, $states, $btn_url, $btn_text, $dates
+            );
+        }
 
         $html  = '<div data-ptk-block="' . esc_attr( 'announcement' ) . '" style="font-family:' . self::$t['font_sans'] . ';color:' . esc_attr( self::$t['palette']['text'] ) . ';background:' . esc_attr( self::$t['palette']['primary'] ) . ';padding:48px 20px;box-sizing:border-box;">';
         $html .= '<div style="max-width:840px;margin:0 auto;">';
@@ -400,6 +426,26 @@ class PTK_Newsletter_Renderer {
         }
         self::record_section( $anchor_id, "What's coming up", implode( ', ', $titles ) );
 
+        if ( self::hand() ) {
+            $hand_rows = array();
+            foreach ( $rows as $row ) {
+                $date   = isset( $row['date'] ) ? self::str( $row['date'] ) : '';
+                $bucket = ( '' !== $date ) ? PTK_Newsletter_Data::relabel_for_date( $date, $today ) : 'upcoming';
+                $dt     = '' !== $date ? DateTime::createFromFormat( '!Y-m-d', $date ) : false;
+                $hand_rows[] = array(
+                    'date'      => $date,
+                    'title'     => isset( $row['title'] ) ? self::str( $row['title'] ) : '',
+                    'desc_html' => self::rich( isset( $row['desc'] ) ? self::str( $row['desc'] ) : '' ),
+                    'month'     => $dt ? $dt->format( 'M' ) : '',
+                    'day'       => $dt ? $dt->format( 'j' ) : $date,
+                    'weekday'   => '' !== $date ? self::format_event_weekday( $date ) : '',
+                    'label'     => isset( self::EVENT_LABELS[ $bucket ] ) ? self::EVENT_LABELS[ $bucket ] : self::EVENT_LABELS['upcoming'],
+                    'past'      => ( 'past' === $bucket ),
+                );
+            }
+            return PTK_Newsletter_Handmade::events( self::$t, $anchor_id, $calendar_url, $hand_rows );
+        }
+
         $html  = '<div id="' . esc_attr( $anchor_id ) . '" data-ptk-block="' . esc_attr( 'events' ) . '" style="font-family:' . self::$t['font_sans'] . ';color:' . esc_attr( self::$t['palette']['text'] ) . ';background:' . esc_attr( self::$t['palette']['surface'] ) . ';padding:40px 20px 40px;box-sizing:border-box;">';
         $html .= '<div style="max-width:840px;margin:0 auto;">';
         $html .= self::section_rule( 'Coming up', '28px' );
@@ -493,6 +539,13 @@ class PTK_Newsletter_Renderer {
         $mark      = '' !== trim( $eyebrow ) ? $eyebrow : 'Top story';
         $anchor_id = self::anchor_id( $headline, 'top-story' );
         self::record_section( $anchor_id, '' !== trim( $headline ) ? $headline : $mark, $body );
+        if ( self::hand() ) {
+            return PTK_Newsletter_Handmade::featured(
+                self::$t, $anchor_id, $eyebrow, $headline,
+                '' !== trim( $body ) ? self::rich( $body ) : '', $image_html, $link_url, $link_text
+            );
+        }
+
         $html  = '<div id="' . esc_attr( $anchor_id ) . '" data-ptk-block="' . esc_attr( 'featured' ) . '" style="font-family:' . self::$t['font_sans'] . ';color:' . esc_attr( self::$t['palette']['text'] ) . ';background:' . esc_attr( self::$t['palette']['surface'] ) . ';padding:40px 20px 8px;box-sizing:border-box;">';
         $html .= self::story_section( self::section_rule( $mark ), $headline, $body, $image_html, $link_url, $link_text );
         $html .= '</div>';
@@ -533,7 +586,8 @@ class PTK_Newsletter_Renderer {
         }
 
         // One outer div: the Builder's preview highlight keys on it.
-        $html = '<div data-ptk-block="' . esc_attr( 'story_cards' ) . '">';
+        $html       = '<div data-ptk-block="' . esc_attr( 'story_cards' ) . '">';
+        $hand_cards = array();
 
         $previous_unlabeled = false;
         foreach ( $valid_cards as $i => $card ) {
@@ -557,10 +611,27 @@ class PTK_Newsletter_Renderer {
             $anchor_id = self::anchor_id( $heading, '' !== trim( $eyebrow ) ? $eyebrow : 'story' );
             self::record_section( $anchor_id, '' !== trim( $heading ) ? $heading : ( '' !== trim( $eyebrow ) ? $eyebrow : 'More news' ), $body );
 
+            if ( self::hand() ) {
+                $hand_cards[] = array(
+                    'anchor_id'  => $anchor_id,
+                    'label'      => $eyebrow,
+                    'heading'    => $heading,
+                    'body_html'  => '' !== trim( $body ) ? self::rich( $body ) : '',
+                    'image_html' => self::maybe_image( $image_id, $card, $opts, $heading ),
+                    'link_url'   => $link_url,
+                    'link_text'  => $link_text,
+                );
+                continue;
+            }
+
             $padding = ( 0 === $i ) ? '40px 20px 8px' : '24px 20px 8px';
             $html   .= '<div id="' . esc_attr( $anchor_id ) . '" style="font-family:' . self::$t['font_sans'] . ';color:' . esc_attr( self::$t['palette']['text'] ) . ';background:' . esc_attr( self::$t['palette']['surface'] ) . ';padding:' . $padding . ';box-sizing:border-box;">';
             $html   .= self::story_section( $rule, $heading, $body, self::maybe_image( $image_id, $card, $opts, $heading ), $link_url, $link_text );
             $html   .= '</div>';
+        }
+
+        if ( self::hand() ) {
+            return PTK_Newsletter_Handmade::story_cards( self::$t, $hand_cards );
         }
 
         $html .= '</div>';
@@ -607,6 +678,19 @@ class PTK_Newsletter_Renderer {
             }
         }
         self::record_section( $anchor_id, $qn_label, implode( ', ', $qn_teaser ) );
+
+        if ( self::hand() ) {
+            $hand_items = array();
+            foreach ( $valid as $n ) {
+                $hand_items[] = array(
+                    'heading'   => $n['heading'],
+                    'body_html' => '' !== trim( $n['body'] ) ? self::rich( $n['body'] ) : '',
+                    'link_url'  => $n['link_url'],
+                    'link_text' => $n['link_text'],
+                );
+            }
+            return PTK_Newsletter_Handmade::quick_notes( self::$t, $anchor_id, $qn_label, $hand_items );
+        }
 
         $html  = '<div id="' . esc_attr( $anchor_id ) . '" data-ptk-block="' . esc_attr( 'quick_notes' ) . '" style="font-family:' . self::$t['font_sans'] . ';color:' . esc_attr( self::$t['palette']['text'] ) . ';background:' . esc_attr( self::$t['palette']['surface'] ) . ';padding:40px 20px 24px;box-sizing:border-box;">';
         $html .= '<div style="max-width:840px;margin:0 auto;">';
@@ -668,6 +752,13 @@ class PTK_Newsletter_Renderer {
         $anchor_id = self::anchor_id( '', 'news' );
         self::record_section( $anchor_id, 'Got news? Put it in the newsletter', 'Send it our way and we\'ll get it in the next issue.' );
 
+        if ( self::hand() ) {
+            $label = '' !== $news_email ? 'Email your news to ' . $news_email . ' →' : 'Open the submission form →';
+            // Skip "Questions? Email …" when it would repeat the same address.
+            $q     = ( '' !== trim( $email ) && strtolower( trim( $email ) ) !== strtolower( $news_email ) ) ? $email : '';
+            return PTK_Newsletter_Handmade::news_cta( self::$t, $anchor_id, $news_url, $label, $q );
+        }
+
         $html  = '<div id="' . esc_attr( $anchor_id ) . '" style="font-family:' . self::$t['font_sans'] . ';color:' . esc_attr( self::$t['palette']['text'] ) . ';background:' . esc_attr( self::$t['palette']['surface'] ) . ';padding:40px 20px 8px;box-sizing:border-box;">';
         $html .= '<div style="max-width:840px;margin:0 auto;">';
         $html .= self::section_rule( 'Your news' );
@@ -711,6 +802,15 @@ class PTK_Newsletter_Renderer {
         // Nothing to sign off with and no usable links: skip the footer bar.
         if ( '' === trim( $signoff ) && empty( $valid_links ) ) {
             return self::placeholder( 'footer', 'Your sign-off and links will appear here.', $opts );
+        }
+
+        if ( self::hand() ) {
+            $short = isset( $opts['school_name'] ) ? trim( preg_replace( '/\b(Elementary|School|PTA|PTO|PTSA|Parent|Teacher|Association|Organization)\b/i', '', self::str( $opts['school_name'] ) ) ) : '';
+            $short = trim( preg_replace( '/\s+/', ' ', $short ) );
+            if ( '' === $short && isset( $opts['school_name'] ) ) {
+                $short = trim( self::str( $opts['school_name'] ) );
+            }
+            return PTK_Newsletter_Handmade::footer( self::$t, '' !== trim( $signoff ) ? self::rich( $signoff ) : '', $valid_links, $short );
         }
 
         $html  = '<div data-ptk-block="' . esc_attr( 'footer' ) . '" style="font-family:' . self::$t['font_sans'] . ';color:' . esc_attr( self::$t['palette']['text'] ) . ';background:' . esc_attr( self::$t['palette']['surface'] ) . ';padding:40px 20px 32px;border-top:1px solid ' . esc_attr( self::$t['palette']['hairline'] ) . ';box-sizing:border-box;">';
@@ -773,6 +873,11 @@ class PTK_Newsletter_Renderer {
         $html   = preg_replace( '/<a(\s+href="[^"]*")\s*>/i', '<a$1 style="' . $link . '">', $html );
         $html   = preg_replace( '/<strong>/i', '<strong style="' . $strong . '">', $html );
         return $html;
+    }
+
+    /** True when this render() call draws the Hand-made look. */
+    private static function hand() {
+        return PTK_Newsletter_Theme::HANDMADE === self::$t['key'];
     }
 
     /** Navy text link with the house 1px underline (never a border hack). */

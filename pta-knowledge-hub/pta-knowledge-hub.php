@@ -68,6 +68,7 @@ require_once PTK_PLUGIN_DIR . 'includes/class-share-data.php';
 require_once PTK_PLUGIN_DIR . 'includes/class-share-color.php';
 require_once PTK_PLUGIN_DIR . 'includes/class-newsletter-theme.php';
 require_once PTK_PLUGIN_DIR . 'includes/class-newsletter-look.php';
+require_once PTK_PLUGIN_DIR . 'includes/class-newsletter-handmade.php';
 require_once PTK_PLUGIN_DIR . 'includes/class-share-image.php';
 require_once PTK_PLUGIN_DIR . 'includes/class-share-panel.php';
 require_once PTK_PLUGIN_DIR . 'includes/class-share-page.php';

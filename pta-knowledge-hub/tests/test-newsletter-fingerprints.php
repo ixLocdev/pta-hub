@@ -16,6 +16,7 @@ require __DIR__ . '/../includes/class-focal-point.php';
 require __DIR__ . '/../includes/class-share-color.php';
 require __DIR__ . '/../includes/class-share-text.php';
 require __DIR__ . '/../includes/class-newsletter-theme.php';
+require __DIR__ . '/../includes/class-newsletter-handmade.php';
 require __DIR__ . '/../includes/class-share-data.php';
 require __DIR__ . '/../includes/class-newsletter-data.php';
 require __DIR__ . '/../includes/class-newsletter-renderer.php';
