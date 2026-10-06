@@ -108,4 +108,17 @@ $featured_only_blocks = PTK_Newsletter_Data::sanitize_blocks( array(
 $subject_featured = PTK_Newsletter_Email::subject( $featured_only_blocks, array( 'issue' => 7, 'date' => '2026-01-19' ) );
 ptk_test_ok( strpos( $subject_featured, 'The gym floor is finally done' ) !== false, 'subject falls back to the top story headline' );
 
+// --- Hand-made email -------------------------------------------------------
+$hm = PTK_Newsletter_Email::generate( $blocks, array_merge( $opts, array( 'theme' => 'hand-made', 'ink' => '#1a2f5c' ) ) );
+ptk_test_ok( false !== strpos( $hm, 'family=Caveat' ), 'Hand-made email loads Caveat' );
+ptk_test_ok( false === strpos( $hm, 'Libre+Franklin' ), 'and not the Editorial fonts' );
+ptk_test_ok( false !== strpos( $hm, "Caveat, Georgia, 'Times New Roman', serif" ), 'handwriting falls back to Georgia' );
+ptk_test_ok( false !== strpos( $hm, 'background-color:#f4f1ea' ), 'cream paper background' );
+ptk_test_ok( false !== strpos( $hm, 'background-color:#ffd23f' ), 'tape on the callout' );
+ptk_test_ok( false !== strpos( $hm, 'border-radius:999px' ), 'round button' );
+ptk_test_ok( 0 === preg_match( '/<img/i', $hm ), 'still no images' );
+ptk_test_ok( 0 === preg_match( '/border-(left|right)\s*:/i', $hm ), 'no one-sided borders' );
+$ed = PTK_Newsletter_Email::generate( $blocks, $opts );
+ptk_test_ok( substr_count( $hm, 'href=' ) === substr_count( $ed, 'href=' ), 'same links in both themes' );
+
 ptk_test_done();

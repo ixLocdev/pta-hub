@@ -44,6 +44,16 @@ class PTK_Newsletter_Email {
     const COLOR_YELLOW   = '#ffd166';
     const COLOR_ON_NAVY  = '#cfd8e3';
 
+    /** True while building the Hand-made look. */
+    private static function is_hand() {
+        return PTK_Newsletter_Theme::HANDMADE === self::$t['key'];
+    }
+
+    /** The page/body background: white for Editorial, cream paper for Hand-made. */
+    private static function paper() {
+        return self::is_hand() ? self::$t['hand']['paper'] : '#ffffff';
+    }
+
     /**
      * Build the full GiveBacks-ready email HTML.
      *
@@ -102,7 +112,7 @@ class PTK_Newsletter_Email {
 
         $html  = self::doc_open( $issue, $date );
         $html .= self::hidden_preheader( $preheader );
-        $html .= '<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="background-color:#ffffff;"><tr><td align="center" style="padding:0;">';
+        $html .= '<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="background-color:' . self::paper() . ';"><tr><td align="center" style="padding:0;">';
         $html .= '<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="max-width:600px; width:100%;">';
 
         $html .= self::masthead( $school_name, $site_url, $issue );
@@ -300,7 +310,7 @@ class PTK_Newsletter_Email {
             . '<link href="' . str_replace( '"', '', self::$t['fonts_url_email'] ) . '" rel="stylesheet">' . "\n"
             . '<style>' . "\n"
             . 'body, table, td, p, a { -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }' . "\n"
-            . 'body { margin: 0 !important; padding: 0 !important; width: 100% !important; background-color: #ffffff; }' . "\n"
+            . 'body { margin: 0 !important; padding: 0 !important; width: 100% !important; background-color: ' . self::paper() . '; }' . "\n"
             . 'table { border-collapse: collapse; }' . "\n"
             . 'a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !important; }' . "\n"
             . 'u + #body a { color: inherit; text-decoration: none; }' . "\n"
@@ -310,7 +320,7 @@ class PTK_Newsletter_Email {
             . '  .btn, .btn a { display: block !important; text-align: center !important; }' . "\n"
             . '}' . "\n"
             . '</style>' . "\n"
-            . '</head><body id="body" style="margin:0; padding:0; background-color:#ffffff;">';
+            . '</head><body id="body" style="margin:0; padding:0; background-color:' . self::paper() . ';">';
     }
 
     private static function doc_close() {
@@ -339,7 +349,11 @@ class PTK_Newsletter_Email {
         $html  = '<tr><td class="px" style="padding:28px 24px 12px;">';
         $html .= '<table role="presentation" cellpadding="0" cellspacing="0" width="100%"><tr>';
         $html .= '<td style="font-family:' . self::$t['email_sans'] . '; font-size:17px; line-height:22px; font-weight:800; letter-spacing:-0.01em; color:' . self::$t['email']['ink'] . ';">' . $name_html . '</td>';
-        $html .= '<td align="right" style="font-family:' . self::$t['email_serif'] . '; font-style:italic; font-size:15px; line-height:22px; font-weight:500; color:' . self::$t['email']['navy'] . '; white-space:nowrap;">' . $issue_html . '</td>';
+        if ( self::is_hand() ) {
+            $html .= '<td align="right" style="font-family:' . self::$t['email_hand'] . '; font-style:italic; font-size:22px; line-height:26px; font-weight:700; color:' . self::$t['email']['navy'] . '; white-space:nowrap;">' . $issue_html . '</td>';
+        } else {
+            $html .= '<td align="right" style="font-family:' . self::$t['email_serif'] . '; font-style:italic; font-size:15px; line-height:22px; font-weight:500; color:' . self::$t['email']['navy'] . '; white-space:nowrap;">' . $issue_html . '</td>';
+        }
         $html .= '</tr></table></td></tr>';
         $html .= '<tr><td class="px" style="padding:0 24px;"><div style="height:1px; line-height:1px; font-size:1px; background-color:' . self::$t['email']['ink'] . ';">&nbsp;</div></td></tr>';
 
@@ -357,9 +371,17 @@ class PTK_Newsletter_Email {
 
         $html  = '<tr><td class="px" style="padding:28px 24px 0;">';
         if ( '' !== $dateline ) {
-            $html .= '<p style="margin:0 0 8px; font-family:' . self::$t['email_serif'] . '; font-style:italic; font-size:15px; line-height:20px; font-weight:500; color:' . self::$t['email']['navy'] . ';">' . esc_html( $dateline ) . '</p>';
+            if ( self::is_hand() ) {
+                $html .= '<p style="margin:0 0 8px; font-family:' . self::$t['email_hand'] . '; font-style:italic; font-size:20px; line-height:24px; font-weight:700; color:' . self::$t['email']['navy'] . ';">' . esc_html( $dateline ) . '</p>';
+            } else {
+                $html .= '<p style="margin:0 0 8px; font-family:' . self::$t['email_serif'] . '; font-style:italic; font-size:15px; line-height:20px; font-weight:500; color:' . self::$t['email']['navy'] . ';">' . esc_html( $dateline ) . '</p>';
+            }
         }
-        $html .= '<h1 class="h1" style="margin:0 0 16px; font-family:' . self::$t['email_sans'] . '; font-size:36px; line-height:38px; font-weight:800; letter-spacing:-0.025em; color:' . self::$t['email']['ink'] . ';">' . esc_html( $lead ) . '</h1>';
+        if ( self::is_hand() ) {
+            $html .= '<h1 class="h1" style="margin:0 0 16px; font-family:' . self::$t['email_hand'] . '; font-style:italic; font-size:40px; line-height:40px; font-weight:700; color:' . self::$t['email']['ink'] . ';">' . esc_html( $lead ) . '</h1>';
+        } else {
+            $html .= '<h1 class="h1" style="margin:0 0 16px; font-family:' . self::$t['email_sans'] . '; font-size:36px; line-height:38px; font-weight:800; letter-spacing:-0.025em; color:' . self::$t['email']['ink'] . ';">' . esc_html( $lead ) . '</h1>';
+        }
         $html .= '<p style="margin:0 0 14px; font-family:' . self::$t['email_sans'] . '; font-size:16px; line-height:26px; color:' . self::$t['email']['body'] . ';">Hi ' . esc_html( $school_name ) . ' Families,</p>';
         $html .= '<p style="margin:0; font-family:' . self::$t['email_sans'] . '; font-size:16px; line-height:26px; color:' . self::$t['email']['body'] . ';">This week&#8217;s newsletter is on the website. Here&#8217;s what&#8217;s inside.</p>';
         $html .= '</td></tr>';
@@ -379,6 +401,10 @@ class PTK_Newsletter_Email {
         if ( '' === $headline && '' !== $text ) {
             $headline = trim( html_entity_decode( wp_strip_all_tags( $text ), ENT_QUOTES, 'UTF-8' ) );
             $text     = '';
+        }
+
+        if ( self::is_hand() ) {
+            return self::callout_hand( $when, $headline, $text, $btn_text, $btn_url );
         }
 
         $html  = '<tr><td class="px" style="padding:28px 24px 0;">';
@@ -402,6 +428,37 @@ class PTK_Newsletter_Email {
     }
 
     /**
+     * Hand-made callout: a white note with a yellow tape bar (a filled cell,
+     * not a border) at its top edge. Text on the tape-colored note stays in
+     * the hand text color, never the ink.
+     */
+    private static function callout_hand( $when, $headline, $text, $btn_text, $btn_url ) {
+        $e    = self::$t['email'];
+        $hand = self::$t['email_hand'];
+        $sans = self::$t['email_sans'];
+
+        $html  = '<tr><td class="px" style="padding:40px 24px 0;">';
+        $html .= '<table role="presentation" cellpadding="0" cellspacing="0" width="100%"><tr>';
+        $html .= '<td style="background-color:#ffffff; border-radius:4px; padding:34px 24px 22px;">';
+        $html .= '<table role="presentation" align="center" cellpadding="0" cellspacing="0" style="margin:-34px auto 14px;"><tr><td style="width:64px;height:16px;line-height:16px;font-size:1px;background-color:' . $e['yellow'] . ';">&nbsp;</td></tr></table>';
+        if ( '' !== $when ) {
+            $html .= '<p style="margin:0 0 8px; font-family:' . $hand . '; font-style:italic; font-size:20px; line-height:24px; font-weight:700; color:' . $e['navy'] . ';">' . esc_html( $when ) . '</p>';
+        }
+        if ( '' !== $headline ) {
+            $html .= '<p style="margin:0 0 10px; font-family:' . $sans . '; font-size:22px; line-height:28px; font-weight:800; color:' . $e['ink'] . ';">' . esc_html( $headline ) . '</p>';
+        }
+        if ( '' !== $text ) {
+            $html .= '<p style="margin:0 0 14px; font-family:' . $sans . '; font-size:15px; line-height:24px; color:' . $e['on_navy'] . ';">' . self::rich( $text, false ) . '</p>';
+        }
+        if ( '' !== $btn_text && '' !== trim( esc_url( $btn_url ) ) ) {
+            $html .= '<p style="margin:0; font-family:' . $sans . '; font-size:15px; line-height:22px; font-weight:700;"><a href="' . esc_url( $btn_url ) . '" target="_blank" style="color:' . $e['navy'] . '; text-decoration:underline;">' . esc_html( $btn_text ) . '</a></p>';
+        }
+        $html .= '</td></tr></table></td></tr>';
+
+        return $html;
+    }
+
+    /**
      * @param array  $sections  From PTK_Newsletter_Renderer::last_sections().
      * @param string $permalink
      * @return string
@@ -409,15 +466,19 @@ class PTK_Newsletter_Email {
     private static function inside_this_issue( array $sections, $permalink ) {
         $html  = '<tr><td class="px" style="padding:40px 24px 0;">';
         $html .= '<table role="presentation" cellpadding="0" cellspacing="0" width="100%"><tr>';
-        $html .= '<td style="white-space:nowrap; padding-right:14px; font-family:' . self::$t['email_serif'] . '; font-style:italic; font-size:15px; line-height:20px; font-weight:500; color:' . self::$t['email']['navy'] . ';">&sect;&nbsp;Inside this issue</td>';
-        $html .= '<td width="100%" valign="middle"><div style="height:1px; line-height:1px; font-size:1px; background-color:' . self::$t['email']['ink'] . ';">&nbsp;</div></td>';
+        if ( self::is_hand() ) {
+            $html .= '<td style="font-family:' . self::$t['email_hand'] . '; font-style:italic; font-size:26px; line-height:30px; font-weight:700; color:' . self::$t['email']['navy'] . ';">Inside this issue</td>';
+        } else {
+            $html .= '<td style="white-space:nowrap; padding-right:14px; font-family:' . self::$t['email_serif'] . '; font-style:italic; font-size:15px; line-height:20px; font-weight:500; color:' . self::$t['email']['navy'] . ';">&sect;&nbsp;Inside this issue</td>';
+            $html .= '<td width="100%" valign="middle"><div style="height:1px; line-height:1px; font-size:1px; background-color:' . self::$t['email']['ink'] . ';">&nbsp;</div></td>';
+        }
         $html .= '</tr></table>';
 
         $html .= '<table role="presentation" cellpadding="0" cellspacing="0" width="100%">';
         foreach ( $sections as $section ) {
             $url = rtrim( $permalink, '/' ) . '/#' . $section['id'];
             $html .= '<tr><td style="padding:14px 0; border-bottom:1px solid ' . self::$t['email']['hairline'] . '; font-family:' . self::$t['email_sans'] . '; font-size:15px; line-height:24px; color:' . self::$t['email']['body'] . ';">';
-            $html .= '<a href="' . esc_url( $url ) . '" target="_blank" style="display:block; font-size:16px; line-height:22px; font-weight:700; color:' . self::$t['email']['ink'] . '; text-decoration:none;">' . esc_html( $section['headline'] ) . '</a>';
+            $html .= '<a href="' . esc_url( $url ) . '" target="_blank" style="display:block; font-size:16px; line-height:22px; font-weight:700; color:' . ( self::is_hand() ? self::$t['email']['navy'] : self::$t['email']['ink'] ) . '; text-decoration:none;">' . esc_html( $section['headline'] ) . '</a>';
             if ( '' !== $section['teaser'] ) {
                 $html .= esc_html( $section['teaser'] );
             }
@@ -429,6 +490,16 @@ class PTK_Newsletter_Email {
     }
 
     private static function button( $permalink ) {
+        if ( self::is_hand() ) {
+            $e = self::$t['email'];
+            $html  = '<tr><td class="px" style="padding:36px 24px 0;">';
+            $html .= '<table role="presentation" cellpadding="0" cellspacing="0" class="btn"><tr>';
+            $html .= '<td style="background-color:' . $e['navy'] . '; border-radius:999px;">';
+            $html .= '<a href="' . esc_url( $permalink ) . '" target="_blank" style="display:inline-block; padding:15px 28px; font-family:' . self::$t['email_sans'] . '; font-size:15px; line-height:18px; font-weight:800; color:#ffffff; text-decoration:none; border-radius:999px;">Read the full newsletter &rarr;</a>';
+            $html .= '</td></tr></table></td></tr>';
+            return $html;
+        }
+
         $html  = '<tr><td class="px" style="padding:36px 24px 0;">';
         $html .= '<table role="presentation" cellpadding="0" cellspacing="0" class="btn"><tr>';
         $html .= '<td style="background-color:' . self::$t['email']['navy'] . '; border-radius:8px;">';
@@ -441,7 +512,11 @@ class PTK_Newsletter_Email {
     private static function footer( $school_name, $site_url, $news_url, $contact_email ) {
         $html  = '<tr><td class="px" style="padding:40px 24px 0;">';
         $html .= '<p style="margin:0; font-family:' . self::$t['email_sans'] . '; font-size:16px; line-height:24px; color:' . self::$t['email']['body'] . ';">Warmly,</p>';
-        $html .= '<p style="margin:0; font-family:' . self::$t['email_sans'] . '; font-size:16px; line-height:24px; font-weight:700; color:' . self::$t['email']['ink'] . ';">' . esc_html( $school_name ) . '</p>';
+        if ( self::is_hand() ) {
+            $html .= '<p style="margin:0; font-family:' . self::$t['email_hand'] . '; font-style:italic; font-size:22px; line-height:28px; font-weight:700; color:' . self::$t['email']['navy'] . ';">' . esc_html( $school_name ) . '</p>';
+        } else {
+            $html .= '<p style="margin:0; font-family:' . self::$t['email_sans'] . '; font-size:16px; line-height:24px; font-weight:700; color:' . self::$t['email']['ink'] . ';">' . esc_html( $school_name ) . '</p>';
+        }
         $html .= '</td></tr>';
 
         $html .= '<tr><td class="px" style="padding:28px 24px 36px;">';
