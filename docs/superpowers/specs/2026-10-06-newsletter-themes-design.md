@@ -14,9 +14,10 @@ they look rougher when opened on their own):
 
 A school picks how its newsletter looks. There are two looks:
 
-- **Editorial**, today's look and the default for every school: navy, Libre
-  Franklin + Newsreader, lots of white. Theme key `harbor-navy` (the key every
-  issue already carries).
+- **Editorial**, today's look and the default for every school: Libre
+  Franklin + Newsreader, lots of white, and today's navy, which becomes the
+  **school's own color** (navy remains the default). Theme key `harbor-navy`
+  (the key every issue already carries).
 - **Hand-made**, new, theme key `hand-made`. It looks like a note sent home in a
   backpack: handwritten headings (Caveat), notes taped to cream paper, circled
   dates, Polaroid photos. Reading text stays in a plain sans (Nunito).
@@ -34,6 +35,8 @@ issue is drawn.
 | Which "fun"? | Hand-made (C). |
 | What does a theme change? | The newsletter page and the share picture fully. The email stays a plain, sturdy email that borrows as much of the look as email programs can handle (B, plus). |
 | Where do Hand-made's colors come from? | The **school's own color** is the ink (B), and schools can change it. Paper, note, tape and text colors are fixed. |
+| Does Editorial take the school's color too? | **Yes** (Lucas, after reading the first draft). Everywhere Editorial uses navy today it uses the school's color instead, contrast-guarded. Navy stays the default, so a school that never changed its color sees no difference. |
+| Does an old issue keep its color as well as its look? | Yes. Each issue remembers the color it went out in, like its theme. |
 | What happens to issues already sent? | **They keep their look** (B). The school's choice applies to new issues only. |
 | How is it built? | One drawing engine, with each theme described as data plus a few named touches (approach 1). Rejected: a second copy of the renderer (it drifts), and stylesheet theming (email drops stylesheets, school themes interfere). |
 
@@ -48,8 +51,9 @@ color. One is chosen; saving keeps it. Under the choices:
 **The school's color.** The existing card "Colors on the Instagram square"
 already stores the square's background color (`ptk_share_bg_color`, navy by
 default) and its text color. The background color becomes **"Your school's
-color"**, with one line saying it colors the share picture *and* Hand-made's
-handwriting and circled dates. No new color setting.
+color"**, with one line saying it colors the share picture *and* the
+newsletter: Editorial's announcement band, dates, headings marks and buttons,
+or Hand-made's handwriting and circled dates. No new color setting.
 
 **Newsletter Builder.** Nothing new to answer. The live preview draws the issue
 in its look. The last step (Publish & share) shows one quiet line,
@@ -59,7 +63,28 @@ settings.
 **Reopening an old issue** in the Builder draws it in the look it went out in,
 even after the school has switched.
 
-**Nothing changes for anyone** until a school picks Hand-made.
+**Nothing changes for a school that has never changed its color** until it picks
+Hand-made. A school that already set a non-navy square color sees that color in
+its *next* Editorial issue (sent issues are untouched). Before release, check
+each of the eleven sites' `ptk_share_bg_color` and tell Lucas which schools
+that affects.
+
+## 4a. Editorial in the school's color
+
+Editorial keeps every layout, font and size it has today. Only the navy-family
+colors become derived from the school's color (`ptk_share_bg_color`, default
+`#1a2f5c`). From today's `PALETTE`:
+
+| Today | Becomes |
+|---|---|
+| `primary` `#1a2f5c` (announcement band, masthead school name, Join link, event numerals, § marks, buttons, links) | **band** = the school color made readable *as a background under white text* (`readable_pair( school, '#ffffff' )`, which darkens a pale color until white reads at 4.5:1). The same value is used for the other `primary` uses on white. |
+| `on_navy` `#cfd8e3` (the band's softer body text) | the band color mixed toward white, checked at 4.5:1 against the band; if no mix passes, white. For navy it must come out exactly `#cfd8e3`, so the mix is defined as "the stored Editorial value when the school color is the default navy, otherwise derived". |
+| `accent` `#ffd166` (the band's yellow date) | kept, if it reads at 4.5:1 against the band; otherwise white. |
+| `emphasis`, `bg`, `surface`, `text`, `muted`, `hairline`, `small`, `chip` | unchanged. |
+
+The email's `COLOR_NAVY` / `COLOR_ON_NAVY` / `COLOR_YELLOW` follow the same rules.
+With the default navy every derived value equals today's, so the byte-identical
+check (section 8) still applies to Editorial with navy.
 
 ## 4. Hand-made, block by block (the newsletter page)
 
@@ -137,10 +162,11 @@ applies unchanged.
 
 - `get( $key, $ink = null )` returns a theme array: the color tokens, the font
   stacks, the Google Fonts families to load, and `key`. An unknown or empty key
-  returns Editorial.
-- Editorial's values are exactly today's `PTK_Newsletter_Renderer::PALETTE`,
-  `FONT_SANS`, `FONT_SERIF` and the email's color constants. They move here;
-  the old constants stay as aliases so nothing outside breaks.
+  returns Editorial. A blank or invalid `$ink` means the default navy.
+- Editorial's fixed values are exactly today's `PTK_Newsletter_Renderer::PALETTE`,
+  `FONT_SANS`, `FONT_SERIF` and the email's color constants; its navy-family
+  values are derived from `$ink` as in section 4a. They move here; the old
+  constants stay as aliases so nothing outside breaks.
 - Hand-made's ink is `$ink` passed through the existing contrast maths
   (`PTK_Share_Color::readable_pair( $ink, paper )`), falling back to navy.
 - `keys()` and `label( $key )` ("Editorial", "Hand-made") for the settings card.
@@ -167,6 +193,14 @@ The Builder preview loads both, added beside the Builder's existing
   the school's current default; an **existing** issue keeps its stored
   `ptk_nl_theme` (blank or unknown is read as `harbor-navy`). Today the meta is
   written unconditionally as `DEFAULT_THEME`; that line changes.
+- The color is remembered the same way, in new post meta `ptk_nl_ink`: a new
+  issue stores the school's current color; an existing issue keeps its stored
+  value; an issue with no `ptk_nl_ink` (everything sent before this change) is
+  read as the default navy, which is what it was sent in. Every render, email
+  and share-square call for an issue passes that issue's own ink, never the
+  school's current color. The square's cache hash suffix (below) includes the
+  ink as well as the theme, and is empty only for Editorial with the default
+  navy.
 - Every render call site passes the issue's theme:
   `class-newsletter-builder.php` (preview, about line 428, and save via
   `render_opts()`, which today hard-codes the theme), `class-newsletter-email.php`
@@ -194,8 +228,9 @@ from the theme's font families. The email's own internal
 be appended to that hash at the `ensure_square()` call site, the same way the
 photo pair is (the unit-tested `square_inputs_hash()` signature does not change),
 so a Hand-made issue
-never reuses an Editorial square. For Editorial the appended part is empty, so
-existing hashes do not change and no Editorial square is regenerated.
+never reuses an Editorial square. For Editorial with the default navy the
+appended part is empty, so existing hashes do not change and no existing square
+is regenerated.
 
 ## 7. Error handling
 
@@ -211,19 +246,24 @@ existing hashes do not change and no Editorial square is regenerated.
 
 ## 8. Testing
 
-1. **Editorial must not change by a single byte.** Before any refactor, record
+1. **Editorial with the default navy must not change by a single byte.** Before any refactor, record
    SHA-256 fingerprints of: the renderer's output for a set of fixture issues
-   (every block type, with and without photos, events in every date bucket);
+   (every block type, with and without photos, events in every date bucket),
+   all with the default navy;
    the email for the same fixtures; and the share PNGs (flat and photo) drawn
    with the Mac's own PHP + GD. They are recorded **before** the refactor and
    committed as a test fixture under `tests/` with a script that re-checks them.
    After each stage, Editorial output must match. Normalize nothing that could
    hide a real difference.
 2. **Unit tests** (plain PHP, `tests/`): theme registry (unknown key gives
-   Editorial; Hand-made ink is contrast-guarded; Editorial tokens equal the old
-   constants); new vs existing issue theme selection; `last_sections()` anchors
+   Editorial; Hand-made ink is contrast-guarded; Editorial with navy equals the
+   old constants exactly; Editorial with a pale school color gives a band that
+   reads under white, a softer line and date that read on the band); new vs
+   existing issue keeps its theme *and* its ink; new vs existing issue theme selection; `last_sections()` anchors
    are identical between themes for the same blocks.
-3. **Clicking through Playground like a person:** choose Hand-made in Newsletter
+3. **Clicking through Playground like a person:** set a red school color and
+   build an Editorial issue (band, dates, buttons red; email red); set a pale
+   yellow and check the band darkens and stays readable; choose Hand-made in Newsletter
    settings and see both previews; build an issue and watch the live preview;
    publish; copy the email and open it in a browser; confirm an older Editorial
    issue still looks Editorial, including after reopening and re-saving it in
@@ -240,7 +280,9 @@ Each stage is committed on its own, with the Editorial fingerprint check passing
 
 1. Fingerprints of today's output (before touching anything).
 2. `PTK_Newsletter_Theme` + tests; renderer and email read Editorial from it
-   (no visible change).
+   (no visible change with navy).
+2b. Editorial in the school's color: `ptk_nl_ink`, issue ink passed to every
+   render/email/square call, section 4a's derived colors.
 3. Hand-made on the newsletter page.
 4. Hand-made email.
 5. Hand-made share picture (+ bundled fonts).
