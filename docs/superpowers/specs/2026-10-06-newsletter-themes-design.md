@@ -107,8 +107,10 @@ images. Hand-made changes only what email programs tolerate:
   centered yellow tape bar above its text (a filled cell, not a border).
 - Headings (issue number, the week, the callout's date, "Inside this issue") use
   `Caveat, Georgia, 'Times New Roman', serif` with italic as the fallback style.
-  Apple Mail and iPhone load Caveat from the Google Fonts link already in the
-  email head; Gmail and Outlook fall back to Georgia italic. Both must look
+  Today the email head's Google Fonts `<link>` (`doc_open()`) requests only
+  Libre Franklin and Newsreader; for Hand-made it must request Caveat and Nunito
+  instead (Editorial's link stays byte-identical). Apple Mail and iPhone then
+  load Caveat; Gmail and Outlook fall back to Georgia italic. Both must look
   intentional.
 - Ink color for the issue number, dates, row titles and the button. The button
   is rounded (Outlook squares it, which is acceptable).
@@ -154,7 +156,8 @@ With Editorial each helper returns exactly today's markup.
 **Fonts on the page.** `PTK_Newsletter_Post_Type` enqueues the Google Fonts URL
 for the issue's own theme (the one stored on the post), so a Hand-made issue
 loads Caveat + Nunito and an Editorial one loads only what it loads today.
-The Builder preview loads both.
+The Builder preview loads both, added beside the Builder's existing
+`wp_enqueue_style()` calls (about line 847 of `class-newsletter-builder.php`).
 
 **Saving and remembering.**
 
@@ -164,19 +167,33 @@ The Builder preview loads both.
   the school's current default; an **existing** issue keeps its stored
   `ptk_nl_theme` (blank or unknown is read as `harbor-navy`). Today the meta is
   written unconditionally as `DEFAULT_THEME`; that line changes.
-- Every render call site passes the issue's theme: the Builder preview and save,
-  the email, the linked news post, the share page, and the example newsletter
-  (which takes the school's default, so the settings previews and the example
-  show the chosen look).
+- Every render call site passes the issue's theme:
+  `class-newsletter-builder.php` (preview, about line 428, and save via
+  `render_opts()`, which today hard-codes the theme), `class-newsletter-email.php`
+  (about line 81), `class-newsletter-linked-post.php` (about line 199) and
+  `class-example-newsletter.php` (about line 226). The example newsletter takes
+  the school's default, and the line that writes its `ptk_nl_theme` from
+  `DEFAULT_THEME` (about line 253) writes the school's default instead, so the
+  settings previews and the example show the chosen look.
 - Published issues already store their rendered HTML in `post_content`, so a
   sent issue's page never changes when the school switches.
 
-**Email.** `PTK_Newsletter_Email::build()` takes `$opts['theme']` and reads its
-colors and fonts from the theme, with the Hand-made treatments in section 5.
+**Email.** `PTK_Newsletter_Email::generate( $blocks, $opts )` takes
+`$opts['theme']` and reads its colors and fonts from the theme, with the
+Hand-made treatments in section 5. `doc_open()` builds its Google Fonts link
+from the theme's font families. The email's own internal
+`PTK_Newsletter_Renderer::render()` call (made only to collect
+`last_sections()`) passes the same theme, so the two can never disagree.
 
 **Share picture.** `PTK_Share_Image::render_png()` takes `theme` in `$args`;
 `font_files()` gains the two new TTFs. Hand-made draws its own layouts (section
-5) through new private helpers; Editorial's code path is untouched.
+5) through new private helpers; Editorial's code path is untouched. Its caller
+`ensure_square( $post_id, $args )` reads the issue's theme from the post's
+`ptk_nl_theme` and passes it on. The square is cached by an inputs hash
+(`PTK_Share_Data::square_inputs_hash()` plus the photo pair); the theme key must
+be appended to that hash the same way the photo pair is, so a Hand-made issue
+never reuses an Editorial square. For Editorial the appended part is empty, so
+existing hashes do not change and no Editorial square is regenerated.
 
 ## 7. Error handling
 
@@ -196,8 +213,10 @@ colors and fonts from the theme, with the Hand-made treatments in section 5.
    SHA-256 fingerprints of: the renderer's output for a set of fixture issues
    (every block type, with and without photos, events in every date bucket);
    the email for the same fixtures; and the share PNGs (flat and photo) drawn
-   with the Mac's own PHP + GD. After each stage, Editorial output must match.
-   Normalize nothing that could hide a real difference.
+   with the Mac's own PHP + GD. They are recorded **before** the refactor and
+   committed as a test fixture under `tests/` with a script that re-checks them.
+   After each stage, Editorial output must match. Normalize nothing that could
+   hide a real difference.
 2. **Unit tests** (plain PHP, `tests/`): theme registry (unknown key gives
    Editorial; Hand-made ink is contrast-guarded; Editorial tokens equal the old
    constants); new vs existing issue theme selection; `last_sections()` anchors
