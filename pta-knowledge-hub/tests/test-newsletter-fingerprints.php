@@ -15,6 +15,7 @@ require __DIR__ . '/bootstrap.php';
 require __DIR__ . '/../includes/class-focal-point.php';
 require __DIR__ . '/../includes/class-share-color.php';
 require __DIR__ . '/../includes/class-share-text.php';
+require __DIR__ . '/../includes/class-newsletter-theme.php';
 require __DIR__ . '/../includes/class-share-data.php';
 require __DIR__ . '/../includes/class-newsletter-data.php';
 require __DIR__ . '/../includes/class-newsletter-renderer.php';
@@ -102,6 +103,15 @@ if ( $can_draw ) {
     $prints['square:flat']  = hash( 'sha256', (string) PTK_Share_Image::render_png( array_merge( $square, ptk_fp_look() ) ) );
     $prints['square:photo'] = hash( 'sha256', (string) PTK_Share_Image::render_png( array_merge( $square, array( 'photo_id' => 7, 'photo_focal_x' => 40, 'photo_focal_y' => 45, 'photo_zoom' => 10 ), ptk_fp_look() ) ) );
 }
+
+// Passing the default look explicitly must change nothing.
+$GLOBALS['ptk_fp_look'] = array( 'theme' => 'harbor-navy', 'ink' => '#1a2f5c' );
+foreach ( $fixtures as $name => $blocks ) {
+    $blocks = PTK_Newsletter_Data::sanitize_blocks( $blocks );
+    ptk_test_ok( hash( 'sha256', PTK_Newsletter_Renderer::render( $blocks, array_merge( $page_opts, ptk_fp_look() ) ) ) === $prints[ "page:$name" ], "explicit Editorial+navy page equals default: $name" );
+    ptk_test_ok( hash( 'sha256', PTK_Newsletter_Email::generate( $blocks, array_merge( $email_opts, ptk_fp_look() ) ) ) === $prints[ "email:$name" ], "explicit Editorial+navy email equals default: $name" );
+}
+unset( $GLOBALS['ptk_fp_look'] );
 
 $file = __DIR__ . '/fixtures/editorial-fingerprints.json';
 

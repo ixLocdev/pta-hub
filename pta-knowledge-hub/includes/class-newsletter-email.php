@@ -26,8 +26,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 require_once __DIR__ . '/class-newsletter-renderer.php';
 require_once __DIR__ . '/class-newsletter-data.php';
 require_once __DIR__ . '/class-share-text.php';
+require_once __DIR__ . '/class-newsletter-theme.php';
 
 class PTK_Newsletter_Email {
+
+    /** The look for the current generate() call (PTK_Newsletter_Theme::get()). */
+    private static $t = array();
 
     const FONT_SANS  = "'Libre Franklin', Helvetica, Arial, sans-serif";
     const FONT_SERIF = "Newsreader, Georgia, 'Times New Roman', serif";
@@ -65,6 +69,11 @@ class PTK_Newsletter_Email {
             return '';
         }
 
+        self::$t = PTK_Newsletter_Theme::get(
+            isset( $opts['theme'] ) ? $opts['theme'] : '',
+            isset( $opts['ink'] ) ? $opts['ink'] : ''
+        );
+
         $school_name = isset( $opts['school_name'] ) ? (string) $opts['school_name'] : '';
         $site_url    = isset( $opts['site_url'] ) ? (string) $opts['site_url'] : '';
         $issue       = isset( $opts['issue'] ) ? $opts['issue'] : '';
@@ -84,6 +93,8 @@ class PTK_Newsletter_Email {
             'today'         => isset( $opts['today'] ) ? $opts['today'] : $date,
             'news_url'      => $news_url,
             'contact_email' => $contact,
+            'theme'         => self::$t['key'],
+            'ink'           => self::$t['ink'],
         ) );
         $sections = PTK_Newsletter_Renderer::last_sections();
 
@@ -258,8 +269,8 @@ class PTK_Newsletter_Email {
         $html   = wp_kses_post( $html );
         $link   = $on_navy
             ? 'color:#ffffff;text-decoration:underline;'
-            : 'color:' . self::COLOR_NAVY . ';text-decoration:underline;';
-        $strong = 'color:' . ( $on_navy ? '#ffffff' : self::COLOR_INK ) . ';';
+            : 'color:' . self::$t['email']['navy'] . ';text-decoration:underline;';
+        $strong = 'color:' . ( $on_navy ? '#ffffff' : self::$t['email']['ink'] ) . ';';
         $html   = preg_replace( '/<a(\s+href="[^"]*")\s*>/i', '<a$1 target="_blank" style="' . $link . '">', $html );
         $html   = preg_replace( '/<strong>/i', '<strong style="' . $strong . '">', $html );
         return $html;
@@ -283,7 +294,10 @@ class PTK_Newsletter_Email {
             . '<meta name="color-scheme" content="light">' . "\n"
             . '<meta name="supported-color-schemes" content="light">' . "\n"
             . '<title>' . esc_html( $title ) . '</title>' . "\n"
-            . '<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;600;700;800&family=Newsreader:ital,opsz,wght@0,6..72,500;1,6..72,500&display=swap" rel="stylesheet">' . "\n"
+            // Not esc_url(): it would turn the raw & in the URL into &#038; and
+            // change Editorial's bytes. The URL is a constant from our own
+            // theme class, never user input; only a stray quote is stripped.
+            . '<link href="' . str_replace( '"', '', self::$t['fonts_url_email'] ) . '" rel="stylesheet">' . "\n"
             . '<style>' . "\n"
             . 'body, table, td, p, a { -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }' . "\n"
             . 'body { margin: 0 !important; padding: 0 !important; width: 100% !important; background-color: #ffffff; }' . "\n"
@@ -316,7 +330,7 @@ class PTK_Newsletter_Email {
     private static function masthead( $school_name, $site_url, $issue ) {
         $name_html = esc_html( $school_name );
         if ( '' !== trim( $site_url ) ) {
-            $name_html = '<a href="' . esc_url( $site_url ) . '" target="_blank" style="color:' . self::COLOR_INK . '; text-decoration:none;">' . $name_html . '</a>';
+            $name_html = '<a href="' . esc_url( $site_url ) . '" target="_blank" style="color:' . self::$t['email']['ink'] . '; text-decoration:none;">' . $name_html . '</a>';
         }
         $issue_html = '' !== trim( (string) $issue )
             ? 'Newsletter &#8470;&nbsp;' . esc_html( PTK_Share_Text::issue_label( $issue ) )
@@ -324,10 +338,10 @@ class PTK_Newsletter_Email {
 
         $html  = '<tr><td class="px" style="padding:28px 24px 12px;">';
         $html .= '<table role="presentation" cellpadding="0" cellspacing="0" width="100%"><tr>';
-        $html .= '<td style="font-family:' . self::FONT_SANS . '; font-size:17px; line-height:22px; font-weight:800; letter-spacing:-0.01em; color:' . self::COLOR_INK . ';">' . $name_html . '</td>';
-        $html .= '<td align="right" style="font-family:' . self::FONT_SERIF . '; font-style:italic; font-size:15px; line-height:22px; font-weight:500; color:' . self::COLOR_NAVY . '; white-space:nowrap;">' . $issue_html . '</td>';
+        $html .= '<td style="font-family:' . self::$t['email_sans'] . '; font-size:17px; line-height:22px; font-weight:800; letter-spacing:-0.01em; color:' . self::$t['email']['ink'] . ';">' . $name_html . '</td>';
+        $html .= '<td align="right" style="font-family:' . self::$t['email_serif'] . '; font-style:italic; font-size:15px; line-height:22px; font-weight:500; color:' . self::$t['email']['navy'] . '; white-space:nowrap;">' . $issue_html . '</td>';
         $html .= '</tr></table></td></tr>';
-        $html .= '<tr><td class="px" style="padding:0 24px;"><div style="height:1px; line-height:1px; font-size:1px; background-color:' . self::COLOR_INK . ';">&nbsp;</div></td></tr>';
+        $html .= '<tr><td class="px" style="padding:0 24px;"><div style="height:1px; line-height:1px; font-size:1px; background-color:' . self::$t['email']['ink'] . ';">&nbsp;</div></td></tr>';
 
         return $html;
     }
@@ -343,11 +357,11 @@ class PTK_Newsletter_Email {
 
         $html  = '<tr><td class="px" style="padding:28px 24px 0;">';
         if ( '' !== $dateline ) {
-            $html .= '<p style="margin:0 0 8px; font-family:' . self::FONT_SERIF . '; font-style:italic; font-size:15px; line-height:20px; font-weight:500; color:' . self::COLOR_NAVY . ';">' . esc_html( $dateline ) . '</p>';
+            $html .= '<p style="margin:0 0 8px; font-family:' . self::$t['email_serif'] . '; font-style:italic; font-size:15px; line-height:20px; font-weight:500; color:' . self::$t['email']['navy'] . ';">' . esc_html( $dateline ) . '</p>';
         }
-        $html .= '<h1 class="h1" style="margin:0 0 16px; font-family:' . self::FONT_SANS . '; font-size:36px; line-height:38px; font-weight:800; letter-spacing:-0.025em; color:' . self::COLOR_INK . ';">' . esc_html( $lead ) . '</h1>';
-        $html .= '<p style="margin:0 0 14px; font-family:' . self::FONT_SANS . '; font-size:16px; line-height:26px; color:' . self::COLOR_BODY . ';">Hi ' . esc_html( $school_name ) . ' Families,</p>';
-        $html .= '<p style="margin:0; font-family:' . self::FONT_SANS . '; font-size:16px; line-height:26px; color:' . self::COLOR_BODY . ';">This week&#8217;s newsletter is on the website. Here&#8217;s what&#8217;s inside.</p>';
+        $html .= '<h1 class="h1" style="margin:0 0 16px; font-family:' . self::$t['email_sans'] . '; font-size:36px; line-height:38px; font-weight:800; letter-spacing:-0.025em; color:' . self::$t['email']['ink'] . ';">' . esc_html( $lead ) . '</h1>';
+        $html .= '<p style="margin:0 0 14px; font-family:' . self::$t['email_sans'] . '; font-size:16px; line-height:26px; color:' . self::$t['email']['body'] . ';">Hi ' . esc_html( $school_name ) . ' Families,</p>';
+        $html .= '<p style="margin:0; font-family:' . self::$t['email_sans'] . '; font-size:16px; line-height:26px; color:' . self::$t['email']['body'] . ';">This week&#8217;s newsletter is on the website. Here&#8217;s what&#8217;s inside.</p>';
         $html .= '</td></tr>';
 
         return $html;
@@ -369,18 +383,18 @@ class PTK_Newsletter_Email {
 
         $html  = '<tr><td class="px" style="padding:28px 24px 0;">';
         $html .= '<table role="presentation" cellpadding="0" cellspacing="0" width="100%"><tr>';
-        $html .= '<td style="background-color:' . self::COLOR_NAVY . '; border-radius:10px; padding:24px 24px 22px;">';
+        $html .= '<td style="background-color:' . self::$t['email']['navy'] . '; border-radius:10px; padding:24px 24px 22px;">';
         if ( '' !== $when ) {
-            $html .= '<p style="margin:0 0 8px; font-family:' . self::FONT_SANS . '; font-size:11px; line-height:14px; font-weight:700; letter-spacing:0.16em; text-transform:uppercase; color:' . self::COLOR_YELLOW . ';">' . esc_html( $when ) . '</p>';
+            $html .= '<p style="margin:0 0 8px; font-family:' . self::$t['email_sans'] . '; font-size:11px; line-height:14px; font-weight:700; letter-spacing:0.16em; text-transform:uppercase; color:' . self::$t['email']['yellow'] . ';">' . esc_html( $when ) . '</p>';
         }
         if ( '' !== $headline ) {
-            $html .= '<p style="margin:0 0 10px; font-family:' . self::FONT_SANS . '; font-size:24px; line-height:28px; font-weight:800; letter-spacing:-0.02em; color:#ffffff;">' . esc_html( $headline ) . '</p>';
+            $html .= '<p style="margin:0 0 10px; font-family:' . self::$t['email_sans'] . '; font-size:24px; line-height:28px; font-weight:800; letter-spacing:-0.02em; color:#ffffff;">' . esc_html( $headline ) . '</p>';
         }
         if ( '' !== $text ) {
-            $html .= '<p style="margin:0 0 14px; font-family:' . self::FONT_SANS . '; font-size:15px; line-height:24px; color:' . self::COLOR_ON_NAVY . ';">' . self::rich( $text, true ) . '</p>';
+            $html .= '<p style="margin:0 0 14px; font-family:' . self::$t['email_sans'] . '; font-size:15px; line-height:24px; color:' . self::$t['email']['on_navy'] . ';">' . self::rich( $text, true ) . '</p>';
         }
         if ( '' !== $btn_text && '' !== trim( esc_url( $btn_url ) ) ) {
-            $html .= '<p style="margin:0; font-family:' . self::FONT_SANS . '; font-size:15px; line-height:22px; font-weight:700;"><a href="' . esc_url( $btn_url ) . '" target="_blank" style="color:#ffffff; text-decoration:underline;">' . esc_html( $btn_text ) . '</a></p>';
+            $html .= '<p style="margin:0; font-family:' . self::$t['email_sans'] . '; font-size:15px; line-height:22px; font-weight:700;"><a href="' . esc_url( $btn_url ) . '" target="_blank" style="color:#ffffff; text-decoration:underline;">' . esc_html( $btn_text ) . '</a></p>';
         }
         $html .= '</td></tr></table></td></tr>';
 
@@ -395,15 +409,15 @@ class PTK_Newsletter_Email {
     private static function inside_this_issue( array $sections, $permalink ) {
         $html  = '<tr><td class="px" style="padding:40px 24px 0;">';
         $html .= '<table role="presentation" cellpadding="0" cellspacing="0" width="100%"><tr>';
-        $html .= '<td style="white-space:nowrap; padding-right:14px; font-family:' . self::FONT_SERIF . '; font-style:italic; font-size:15px; line-height:20px; font-weight:500; color:' . self::COLOR_NAVY . ';">&sect;&nbsp;Inside this issue</td>';
-        $html .= '<td width="100%" valign="middle"><div style="height:1px; line-height:1px; font-size:1px; background-color:' . self::COLOR_INK . ';">&nbsp;</div></td>';
+        $html .= '<td style="white-space:nowrap; padding-right:14px; font-family:' . self::$t['email_serif'] . '; font-style:italic; font-size:15px; line-height:20px; font-weight:500; color:' . self::$t['email']['navy'] . ';">&sect;&nbsp;Inside this issue</td>';
+        $html .= '<td width="100%" valign="middle"><div style="height:1px; line-height:1px; font-size:1px; background-color:' . self::$t['email']['ink'] . ';">&nbsp;</div></td>';
         $html .= '</tr></table>';
 
         $html .= '<table role="presentation" cellpadding="0" cellspacing="0" width="100%">';
         foreach ( $sections as $section ) {
             $url = rtrim( $permalink, '/' ) . '/#' . $section['id'];
-            $html .= '<tr><td style="padding:14px 0; border-bottom:1px solid ' . self::COLOR_HAIRLINE . '; font-family:' . self::FONT_SANS . '; font-size:15px; line-height:24px; color:' . self::COLOR_BODY . ';">';
-            $html .= '<a href="' . esc_url( $url ) . '" target="_blank" style="display:block; font-size:16px; line-height:22px; font-weight:700; color:' . self::COLOR_INK . '; text-decoration:none;">' . esc_html( $section['headline'] ) . '</a>';
+            $html .= '<tr><td style="padding:14px 0; border-bottom:1px solid ' . self::$t['email']['hairline'] . '; font-family:' . self::$t['email_sans'] . '; font-size:15px; line-height:24px; color:' . self::$t['email']['body'] . ';">';
+            $html .= '<a href="' . esc_url( $url ) . '" target="_blank" style="display:block; font-size:16px; line-height:22px; font-weight:700; color:' . self::$t['email']['ink'] . '; text-decoration:none;">' . esc_html( $section['headline'] ) . '</a>';
             if ( '' !== $section['teaser'] ) {
                 $html .= esc_html( $section['teaser'] );
             }
@@ -417,8 +431,8 @@ class PTK_Newsletter_Email {
     private static function button( $permalink ) {
         $html  = '<tr><td class="px" style="padding:36px 24px 0;">';
         $html .= '<table role="presentation" cellpadding="0" cellspacing="0" class="btn"><tr>';
-        $html .= '<td style="background-color:' . self::COLOR_NAVY . '; border-radius:8px;">';
-        $html .= '<a href="' . esc_url( $permalink ) . '" target="_blank" style="display:inline-block; padding:15px 26px; font-family:' . self::FONT_SANS . '; font-size:15px; line-height:18px; font-weight:700; letter-spacing:0.02em; color:#ffffff; text-decoration:none; border-radius:8px;">Read the full newsletter &rarr;</a>';
+        $html .= '<td style="background-color:' . self::$t['email']['navy'] . '; border-radius:8px;">';
+        $html .= '<a href="' . esc_url( $permalink ) . '" target="_blank" style="display:inline-block; padding:15px 26px; font-family:' . self::$t['email_sans'] . '; font-size:15px; line-height:18px; font-weight:700; letter-spacing:0.02em; color:#ffffff; text-decoration:none; border-radius:8px;">Read the full newsletter &rarr;</a>';
         $html .= '</td></tr></table></td></tr>';
 
         return $html;
@@ -426,27 +440,27 @@ class PTK_Newsletter_Email {
 
     private static function footer( $school_name, $site_url, $news_url, $contact_email ) {
         $html  = '<tr><td class="px" style="padding:40px 24px 0;">';
-        $html .= '<p style="margin:0; font-family:' . self::FONT_SANS . '; font-size:16px; line-height:24px; color:' . self::COLOR_BODY . ';">Warmly,</p>';
-        $html .= '<p style="margin:0; font-family:' . self::FONT_SANS . '; font-size:16px; line-height:24px; font-weight:700; color:' . self::COLOR_INK . ';">' . esc_html( $school_name ) . '</p>';
+        $html .= '<p style="margin:0; font-family:' . self::$t['email_sans'] . '; font-size:16px; line-height:24px; color:' . self::$t['email']['body'] . ';">Warmly,</p>';
+        $html .= '<p style="margin:0; font-family:' . self::$t['email_sans'] . '; font-size:16px; line-height:24px; font-weight:700; color:' . self::$t['email']['ink'] . ';">' . esc_html( $school_name ) . '</p>';
         $html .= '</td></tr>';
 
         $html .= '<tr><td class="px" style="padding:28px 24px 36px;">';
-        $html .= '<div style="height:1px; line-height:1px; font-size:1px; background-color:' . self::COLOR_HAIRLINE . ';">&nbsp;</div>';
+        $html .= '<div style="height:1px; line-height:1px; font-size:1px; background-color:' . self::$t['email']['hairline'] . ';">&nbsp;</div>';
 
         if ( '' !== trim( (string) $news_url ) ) {
             $news_email = 0 === stripos( $news_url, 'mailto:' ) ? strtok( substr( $news_url, 7 ), '?' ) : '';
             $label      = '' !== $news_email ? 'Email your news to ' . $news_email : 'Submit it here';
-            $html      .= '<p style="margin:14px 0 0; font-family:' . self::FONT_SANS . '; font-size:13px; line-height:20px; color:' . self::COLOR_MUTED . ';">Have news for the newsletter? <a href="' . esc_url( $news_url ) . '" target="_blank" style="color:' . self::COLOR_NAVY . '; text-decoration:underline;">' . esc_html( $label ) . '</a>.</p>';
+            $html      .= '<p style="margin:14px 0 0; font-family:' . self::$t['email_sans'] . '; font-size:13px; line-height:20px; color:' . self::$t['email']['muted'] . ';">Have news for the newsletter? <a href="' . esc_url( $news_url ) . '" target="_blank" style="color:' . self::$t['email']['navy'] . '; text-decoration:underline;">' . esc_html( $label ) . '</a>.</p>';
         } elseif ( '' !== trim( (string) $contact_email ) ) {
-            $html .= '<p style="margin:14px 0 0; font-family:' . self::FONT_SANS . '; font-size:13px; line-height:20px; color:' . self::COLOR_MUTED . ';">Have news for the newsletter? Email <a href="' . esc_url( 'mailto:' . $contact_email ) . '" style="color:' . self::COLOR_NAVY . '; text-decoration:underline;">' . esc_html( $contact_email ) . '</a>.</p>';
+            $html .= '<p style="margin:14px 0 0; font-family:' . self::$t['email_sans'] . '; font-size:13px; line-height:20px; color:' . self::$t['email']['muted'] . ';">Have news for the newsletter? Email <a href="' . esc_url( 'mailto:' . $contact_email ) . '" style="color:' . self::$t['email']['navy'] . '; text-decoration:underline;">' . esc_html( $contact_email ) . '</a>.</p>';
         }
 
         $domain_line = esc_html( $school_name );
         if ( '' !== trim( (string) $site_url ) ) {
             $domain = preg_replace( '#^https?://(www\.)?#i', '', rtrim( $site_url, '/' ) );
-            $domain_line .= ' &middot; <a href="' . esc_url( $site_url ) . '" target="_blank" style="color:' . self::COLOR_NAVY . '; text-decoration:underline;">' . esc_html( $domain ) . '</a>';
+            $domain_line .= ' &middot; <a href="' . esc_url( $site_url ) . '" target="_blank" style="color:' . self::$t['email']['navy'] . '; text-decoration:underline;">' . esc_html( $domain ) . '</a>';
         }
-        $html .= '<p style="margin:6px 0 0; font-family:' . self::FONT_SANS . '; font-size:13px; line-height:20px; color:' . self::COLOR_MUTED . ';">' . $domain_line . '</p>';
+        $html .= '<p style="margin:6px 0 0; font-family:' . self::$t['email_sans'] . '; font-size:13px; line-height:20px; color:' . self::$t['email']['muted'] . ';">' . $domain_line . '</p>';
         $html .= '</td></tr>';
 
         return $html;

@@ -24,12 +24,15 @@ require_once dirname( __FILE__ ) . '/class-focal-point.php';
 // issue_label() lives with the share text so every surface pads the issue
 // number the same way. require_once resolves real paths, so this and the
 // plugin bootstrap's own require never load it twice.
+require_once __DIR__ . '/class-share-color.php';
 require_once __DIR__ . '/class-share-text.php';
+require_once __DIR__ . '/class-newsletter-theme.php';
 
 class PTK_Newsletter_Renderer {
 
     /**
-     * Harbor Navy palette — the only theme shipped in the MVP.
+     * Editorial-with-navy palette. Rendering reads PTK_Newsletter_Theme::get()
+     * (self::$t); this constant is kept as the reference for the default look.
      */
     const PALETTE = array(
         'primary'  => '#1a2f5c',
@@ -79,6 +82,9 @@ class PTK_Newsletter_Renderer {
      */
     private static $sections = array();
 
+    /** The look for the current render() call (PTK_Newsletter_Theme::get()). */
+    private static $t = array();
+
     /**
      * Render an ordered array of { type, data } blocks into newsletter HTML.
      *
@@ -92,8 +98,12 @@ class PTK_Newsletter_Renderer {
     public static function render( array $blocks, array $opts ) {
         self::$anchors_used = array();
         self::$sections     = array();
+        self::$t = PTK_Newsletter_Theme::get(
+            isset( $opts['theme'] ) ? $opts['theme'] : '',
+            isset( $opts['ink'] ) ? $opts['ink'] : ''
+        );
 
-        $out = '<div style="background:' . esc_attr( self::PALETTE['bg'] ) . ';">';
+        $out = '<div style="background:' . esc_attr( self::$t['palette']['bg'] ) . ';">';
 
         foreach ( $blocks as $block ) {
             if ( ! is_array( $block ) || empty( $block['type'] ) ) {
@@ -168,7 +178,7 @@ class PTK_Newsletter_Renderer {
         $join_html = '';
         if ( '' !== trim( $join_url ) ) {
             $join_text = 'Join the PTA' . ( '' !== $year ? ' for ' . $year : '' ) . ' →';
-            $join_html = '<a href="' . esc_url( $join_url ) . '" style="font-size:13px;font-weight:700;color:' . esc_attr( self::PALETTE['primary'] ) . ';text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;white-space:nowrap;">' . esc_html( $join_text ) . '</a>';
+            $join_html = '<a href="' . esc_url( $join_url ) . '" style="font-size:13px;font-weight:700;color:' . esc_attr( self::$t['palette']['primary'] ) . ';text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;white-space:nowrap;">' . esc_html( $join_text ) . '</a>';
         }
 
         $issue_html = '';
@@ -176,7 +186,7 @@ class PTK_Newsletter_Renderer {
             // "Newsletter № 042 · 2026–2027": the house style, and the same
             // number the share page and settings preview use
             // (PTK_Share_Text::issue_label pads to 3). No date, no year.
-            $issue_html  = '<div style="font-size:11px;letter-spacing:0.14em;text-transform:uppercase;color:' . esc_attr( self::PALETTE['muted'] ) . ';font-weight:600;margin-bottom:10px;">';
+            $issue_html  = '<div style="font-size:11px;letter-spacing:0.14em;text-transform:uppercase;color:' . esc_attr( self::$t['palette']['muted'] ) . ';font-weight:600;margin-bottom:10px;">';
             $issue_html .= 'Newsletter&nbsp;&#8470;&nbsp;' . esc_html( PTK_Share_Text::issue_label( self::str( $issue ) ) );
             $issue_html .= ( '' !== $year ) ? ' · ' . esc_html( $year ) : '';
             $issue_html .= '</div>';
@@ -184,36 +194,36 @@ class PTK_Newsletter_Renderer {
 
         $headline_html = '';
         if ( '' !== trim( $headline ) ) {
-            $headline_html = '<h1 style="font-family:' . self::FONT_SANS . ';font-weight:800;font-size:clamp(30px,7vw,44px);line-height:1.02;letter-spacing:-0.025em;margin:0;color:' . esc_attr( self::PALETTE['text'] ) . ';">' . esc_html( $headline ) . '</h1>';
+            $headline_html = '<h1 style="font-family:' . self::$t['font_sans'] . ';font-weight:800;font-size:clamp(30px,7vw,44px);line-height:1.02;letter-spacing:-0.025em;margin:0;color:' . esc_attr( self::$t['palette']['text'] ) . ';">' . esc_html( $headline ) . '</h1>';
         }
 
         $date_html = '';
         if ( '' !== trim( $date_display ) ) {
-            $date_html = '<div style="font-weight:600;color:' . esc_attr( self::PALETTE['text'] ) . ';">' . esc_html( $date_display ) . '</div>';
+            $date_html = '<div style="font-weight:600;color:' . esc_attr( self::$t['palette']['text'] ) . ';">' . esc_html( $date_display ) . '</div>';
         }
         if ( '' !== trim( $summary ) ) {
             $date_html .= '<div>' . esc_html( $summary ) . '</div>';
         }
 
-        $html  = '<div data-ptk-block="' . esc_attr( 'header' ) . '" style="font-family:' . self::FONT_SANS . ';color:' . esc_attr( self::PALETTE['text'] ) . ';background:' . esc_attr( self::PALETTE['surface'] ) . ';padding:32px 20px;border-bottom:1px solid ' . esc_attr( self::PALETTE['hairline'] ) . ';box-sizing:border-box;">';
+        $html  = '<div data-ptk-block="' . esc_attr( 'header' ) . '" style="font-family:' . self::$t['font_sans'] . ';color:' . esc_attr( self::$t['palette']['text'] ) . ';background:' . esc_attr( self::$t['palette']['surface'] ) . ';padding:32px 20px;border-bottom:1px solid ' . esc_attr( self::$t['palette']['hairline'] ) . ';box-sizing:border-box;">';
         $html .= '<div style="max-width:840px;margin:0 auto;">';
         $html .= '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:24px;flex-wrap:wrap;">';
         $html .= '<div style="display:flex;align-items:center;gap:12px;">';
         $html .= $logo_html;
-        $html .= '<div style="font-size:11px;letter-spacing:0.16em;text-transform:uppercase;color:' . esc_attr( self::PALETTE['primary'] ) . ';font-weight:700;line-height:1.4;">' . esc_html( $school_name ) . '</div>';
+        $html .= '<div style="font-size:11px;letter-spacing:0.16em;text-transform:uppercase;color:' . esc_attr( self::$t['palette']['primary'] ) . ';font-weight:700;line-height:1.4;">' . esc_html( $school_name ) . '</div>';
         $html .= '</div>';
         $html .= $join_html;
         $html .= '</div>';
-        $html .= '<div style="display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;border-top:1px solid ' . esc_attr( self::PALETTE['text'] ) . ';padding-top:20px;">';
+        $html .= '<div style="display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;border-top:1px solid ' . esc_attr( self::$t['palette']['text'] ) . ';padding-top:20px;">';
         $html .= '<div style="flex:1 1 240px;min-width:240px;">';
         $html .= $issue_html;
         $html .= $headline_html;
         $html .= '</div>';
-        $html .= '<div style="font-size:13px;color:' . esc_attr( self::PALETTE['muted'] ) . ';line-height:1.5;">';
+        $html .= '<div style="font-size:13px;color:' . esc_attr( self::$t['palette']['muted'] ) . ';line-height:1.5;">';
         $html .= $date_html;
         $html .= '</div>';
         $html .= '</div>';
-        $html .= '<p style="font-size:16px;line-height:1.65;color:' . esc_attr( self::PALETTE['muted'] ) . ';margin:24px 0 0;max-width:620px;">' . self::rich( $greeting ) . '</p>';
+        $html .= '<p style="font-size:16px;line-height:1.65;color:' . esc_attr( self::$t['palette']['muted'] ) . ';margin:24px 0 0;max-width:620px;">' . self::rich( $greeting ) . '</p>';
         $html .= '</div>';
         $html .= '</div>';
 
@@ -272,21 +282,21 @@ class PTK_Newsletter_Renderer {
         $has_text  = '' !== trim( $text );
         $has_after = ! empty( $rows ) || $has_button;
 
-        $html  = '<div data-ptk-block="' . esc_attr( 'announcement' ) . '" style="font-family:' . self::FONT_SANS . ';color:' . esc_attr( self::PALETTE['text'] ) . ';background:' . esc_attr( self::PALETTE['primary'] ) . ';padding:48px 20px;box-sizing:border-box;">';
+        $html  = '<div data-ptk-block="' . esc_attr( 'announcement' ) . '" style="font-family:' . self::$t['font_sans'] . ';color:' . esc_attr( self::$t['palette']['text'] ) . ';background:' . esc_attr( self::$t['palette']['primary'] ) . ';padding:48px 20px;box-sizing:border-box;">';
         $html .= '<div style="max-width:840px;margin:0 auto;">';
 
         if ( '' !== trim( $when ) ) {
-            $html .= '<div style="font-family:' . self::FONT_SERIF . ';font-style:italic;font-weight:500;font-size:15px;color:' . esc_attr( self::PALETTE['accent'] ) . ';margin-bottom:14px;">' . esc_html( $when ) . '</div>';
+            $html .= '<div style="font-family:' . self::$t['font_serif'] . ';font-style:italic;font-weight:500;font-size:15px;color:' . esc_attr( self::$t['palette']['accent'] ) . ';margin-bottom:14px;">' . esc_html( $when ) . '</div>';
         }
 
         if ( '' !== trim( $headline ) ) {
             $h_margin = ( $has_text || $has_after ) ? '0 0 18px' : '0';
-            $html .= '<h2 style="font-family:' . self::FONT_SANS . ';font-weight:800;font-size:clamp(32px,6vw,52px);line-height:1.0;letter-spacing:-0.03em;margin:' . $h_margin . ';color:#ffffff;max-width:720px;">' . esc_html( $headline ) . '</h2>';
+            $html .= '<h2 style="font-family:' . self::$t['font_sans'] . ';font-weight:800;font-size:clamp(32px,6vw,52px);line-height:1.0;letter-spacing:-0.03em;margin:' . $h_margin . ';color:#ffffff;max-width:720px;">' . esc_html( $headline ) . '</h2>';
         }
 
         if ( $has_text ) {
             $t_margin = $has_after ? '0 0 28px' : '0';
-            $html .= '<div style="font-size:16px;line-height:1.65;color:' . esc_attr( self::PALETTE['on_navy'] ) . ';margin:' . $t_margin . ';max-width:660px;">' . self::rich( $text, true ) . '</div>';
+            $html .= '<div style="font-size:16px;line-height:1.65;color:' . esc_attr( self::$t['palette']['on_navy'] ) . ';margin:' . $t_margin . ';max-width:660px;">' . self::rich( $text, true ) . '</div>';
         }
 
         if ( ! empty( $rows ) ) {
@@ -295,7 +305,7 @@ class PTK_Newsletter_Renderer {
             foreach ( $rows as $i => $r ) {
                 $deadline = ! empty( $states[ $i ]['deadline'] );
                 $past     = ! empty( $states[ $i ]['past'] );
-                $numeral  = $deadline ? self::PALETTE['accent'] : '#ffffff';
+                $numeral  = $deadline ? self::$t['palette']['accent'] : '#ffffff';
 
                 $style = 'display:flex;flex-wrap:wrap;gap:4px 20px;padding:14px 0;border-bottom:1px solid rgba(255,255,255,0.18);' . ( $past ? 'opacity:0.45;' : '' );
 
@@ -313,8 +323,8 @@ class PTK_Newsletter_Renderer {
                 // Data attributes first, then the style: the relabel script
                 // reads data-timeline-date to fade the row for the reader's day.
                 $html .= '<div data-timeline-date="' . esc_attr( $r['date'] ) . '"' . ( $deadline ? ' data-timeline-deadline' : '' ) . ' style="' . $style . '">';
-                $html .= '<div style="flex:0 0 190px;font-family:' . self::FONT_SERIF . ';font-weight:500;font-size:20px;line-height:1.3;color:' . esc_attr( $numeral ) . ';' . self::NUMERALS . '">' . esc_html( self::format_timeline_date( $r['date'] ) ) . '</div>';
-                $html .= '<div style="flex:1 1 240px;font-size:15px;line-height:1.5;color:' . esc_attr( self::PALETTE['on_navy'] ) . ';">' . $detail . '</div>';
+                $html .= '<div style="flex:0 0 190px;font-family:' . self::$t['font_serif'] . ';font-weight:500;font-size:20px;line-height:1.3;color:' . esc_attr( $numeral ) . ';' . self::NUMERALS . '">' . esc_html( self::format_timeline_date( $r['date'] ) ) . '</div>';
+                $html .= '<div style="flex:1 1 240px;font-size:15px;line-height:1.5;color:' . esc_attr( self::$t['palette']['on_navy'] ) . ';">' . $detail . '</div>';
                 $html .= '</div>';
             }
             $html .= '</div>';
@@ -322,7 +332,7 @@ class PTK_Newsletter_Renderer {
 
         if ( $has_button ) {
             $html .= '<div style="margin-top:28px;">';
-            $html .= '<a href="' . esc_url( $btn_url ) . '" style="display:inline-block;background:#ffffff;color:' . esc_attr( self::PALETTE['primary'] ) . ';font-size:14px;font-weight:700;letter-spacing:0.02em;padding:14px 24px;border-radius:8px;text-decoration:none;">' . esc_html( $btn_text ) . '</a>';
+            $html .= '<a href="' . esc_url( $btn_url ) . '" style="display:inline-block;background:#ffffff;color:' . esc_attr( self::$t['palette']['primary'] ) . ';font-size:14px;font-weight:700;letter-spacing:0.02em;padding:14px 24px;border-radius:8px;text-decoration:none;">' . esc_html( $btn_text ) . '</a>';
             $html .= '</div>';
         }
 
@@ -379,7 +389,7 @@ class PTK_Newsletter_Renderer {
         }
         self::record_section( $anchor_id, "What's coming up", implode( ', ', $titles ) );
 
-        $html  = '<div id="' . esc_attr( $anchor_id ) . '" data-ptk-block="' . esc_attr( 'events' ) . '" style="font-family:' . self::FONT_SANS . ';color:' . esc_attr( self::PALETTE['text'] ) . ';background:' . esc_attr( self::PALETTE['surface'] ) . ';padding:40px 20px 40px;box-sizing:border-box;">';
+        $html  = '<div id="' . esc_attr( $anchor_id ) . '" data-ptk-block="' . esc_attr( 'events' ) . '" style="font-family:' . self::$t['font_sans'] . ';color:' . esc_attr( self::$t['palette']['text'] ) . ';background:' . esc_attr( self::$t['palette']['surface'] ) . ';padding:40px 20px 40px;box-sizing:border-box;">';
         $html .= '<div style="max-width:840px;margin:0 auto;">';
         $html .= self::section_rule( 'Coming up', '28px' );
 
@@ -391,11 +401,11 @@ class PTK_Newsletter_Renderer {
         // nothing" rule.
         if ( '' !== trim( $calendar_url ) ) {
             $html .= '<div style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:28px;">';
-            $html .= '<h2 style="font-family:' . self::FONT_SANS . ';font-weight:800;font-size:clamp(24px,5vw,30px);line-height:1.05;letter-spacing:-0.02em;margin:0;color:' . esc_attr( self::PALETTE['text'] ) . ';">What\'s coming up</h2>';
-            $html .= '<a href="' . esc_url( $calendar_url ) . '" style="font-size:14px;font-weight:700;color:' . esc_attr( self::PALETTE['primary'] ) . ';text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;white-space:nowrap;">See full calendar →</a>';
+            $html .= '<h2 style="font-family:' . self::$t['font_sans'] . ';font-weight:800;font-size:clamp(24px,5vw,30px);line-height:1.05;letter-spacing:-0.02em;margin:0;color:' . esc_attr( self::$t['palette']['text'] ) . ';">What\'s coming up</h2>';
+            $html .= '<a href="' . esc_url( $calendar_url ) . '" style="font-size:14px;font-weight:700;color:' . esc_attr( self::$t['palette']['primary'] ) . ';text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;white-space:nowrap;">See full calendar →</a>';
             $html .= '</div>';
         } else {
-            $html .= '<h2 style="font-family:' . self::FONT_SANS . ';font-weight:800;font-size:clamp(24px,5vw,30px);line-height:1.05;letter-spacing:-0.02em;margin:0 0 28px;color:' . esc_attr( self::PALETTE['text'] ) . ';">What\'s coming up</h2>';
+            $html .= '<h2 style="font-family:' . self::$t['font_sans'] . ';font-weight:800;font-size:clamp(24px,5vw,30px);line-height:1.05;letter-spacing:-0.02em;margin:0 0 28px;color:' . esc_attr( self::$t['palette']['text'] ) . ';">What\'s coming up</h2>';
         }
 
         $count = count( $rows );
@@ -412,31 +422,31 @@ class PTK_Newsletter_Renderer {
 
             // Past is grey, never red: house style keeps red for no school,
             // deadlines and urgent things.
-            $date_color   = $past ? self::PALETTE['small'] : self::PALETTE['primary'];
+            $date_color   = $past ? self::$t['palette']['small'] : self::$t['palette']['primary'];
             $date_display = '' !== $date ? self::format_event_date( $date ) : '';
             $weekday      = '' !== $date ? self::format_event_weekday( $date ) : '';
 
             // The § rule above the list is the only strong line; every row
             // is separated by a hairline.
-            $row_style  = 'display:flex;flex-wrap:wrap;gap:12px 20px;align-items:flex-start;padding:18px 0;border-top:1px solid ' . self::PALETTE['hairline'] . ';';
-            $row_style .= ( $count - 1 === $i ) ? 'border-bottom:1px solid ' . self::PALETTE['hairline'] . ';' : '';
+            $row_style  = 'display:flex;flex-wrap:wrap;gap:12px 20px;align-items:flex-start;padding:18px 0;border-top:1px solid ' . self::$t['palette']['hairline'] . ';';
+            $row_style .= ( $count - 1 === $i ) ? 'border-bottom:1px solid ' . self::$t['palette']['hairline'] . ';' : '';
             $row_style .= $past ? 'opacity:0.45;' : '';
 
-            $pill_style = 'font-size:10px;letter-spacing:0.16em;text-transform:uppercase;font-weight:700;color:' . ( $past ? self::PALETTE['muted'] : self::PALETTE['primary'] ) . ';background:' . ( $past ? self::PALETTE['hairline'] : self::PALETTE['chip'] ) . ';padding:5px 9px;border-radius:4px;white-space:nowrap;align-self:flex-start;';
+            $pill_style = 'font-size:10px;letter-spacing:0.16em;text-transform:uppercase;font-weight:700;color:' . ( $past ? self::$t['palette']['muted'] : self::$t['palette']['primary'] ) . ';background:' . ( $past ? self::$t['palette']['hairline'] : self::$t['palette']['chip'] ) . ';padding:5px 9px;border-radius:4px;white-space:nowrap;align-self:flex-start;';
 
             $html .= '<div data-event-row style="' . esc_attr( $row_style ) . '">';
             // 112px fits the widest realistic date, "May 28" (~100px at 30px
             // serif). At 88px two-digit days wrapped: "Sep" / "24". nowrap so
             // a wider font fallback overflows a little instead of breaking.
             $html .= '<div style="flex:0 0 112px;">';
-            $html .= '<div data-event-numeral style="font-family:' . self::FONT_SERIF . ';font-weight:500;font-size:30px;line-height:0.95;white-space:nowrap;color:' . esc_attr( $date_color ) . ';' . self::NUMERALS . '">' . esc_html( $date_display ) . '</div>';
+            $html .= '<div data-event-numeral style="font-family:' . self::$t['font_serif'] . ';font-weight:500;font-size:30px;line-height:0.95;white-space:nowrap;color:' . esc_attr( $date_color ) . ';' . self::NUMERALS . '">' . esc_html( $date_display ) . '</div>';
             if ( '' !== $weekday ) {
-                $html .= '<div style="font-size:11px;letter-spacing:0.14em;text-transform:uppercase;color:' . esc_attr( self::PALETTE['muted'] ) . ';font-weight:600;margin-top:4px;">' . esc_html( $weekday ) . '</div>';
+                $html .= '<div style="font-size:11px;letter-spacing:0.14em;text-transform:uppercase;color:' . esc_attr( self::$t['palette']['muted'] ) . ';font-weight:600;margin-top:4px;">' . esc_html( $weekday ) . '</div>';
             }
             $html .= '</div>';
             $html .= '<div style="flex:1 1 200px;min-width:200px;">';
             $html .= '<div style="font-size:17px;font-weight:600;line-height:1.35;margin-bottom:4px;">' . esc_html( $title ) . '</div>';
-            $html .= '<div style="font-size:14px;color:' . esc_attr( self::PALETTE['muted'] ) . ';line-height:1.5;">' . self::rich( $desc ) . '</div>';
+            $html .= '<div style="font-size:14px;color:' . esc_attr( self::$t['palette']['muted'] ) . ';line-height:1.5;">' . self::rich( $desc ) . '</div>';
             $html .= '</div>';
             $html .= '<span data-event-date="' . esc_attr( $date ) . '" data-default="' . esc_attr( $label ) . '" style="' . esc_attr( $pill_style ) . '">' . esc_html( $label ) . '</span>';
             $html .= '</div>';
@@ -472,7 +482,7 @@ class PTK_Newsletter_Renderer {
         $mark      = '' !== trim( $eyebrow ) ? $eyebrow : 'Top story';
         $anchor_id = self::anchor_id( $headline, 'top-story' );
         self::record_section( $anchor_id, '' !== trim( $headline ) ? $headline : $mark, $body );
-        $html  = '<div id="' . esc_attr( $anchor_id ) . '" data-ptk-block="' . esc_attr( 'featured' ) . '" style="font-family:' . self::FONT_SANS . ';color:' . esc_attr( self::PALETTE['text'] ) . ';background:' . esc_attr( self::PALETTE['surface'] ) . ';padding:40px 20px 8px;box-sizing:border-box;">';
+        $html  = '<div id="' . esc_attr( $anchor_id ) . '" data-ptk-block="' . esc_attr( 'featured' ) . '" style="font-family:' . self::$t['font_sans'] . ';color:' . esc_attr( self::$t['palette']['text'] ) . ';background:' . esc_attr( self::$t['palette']['surface'] ) . ';padding:40px 20px 8px;box-sizing:border-box;">';
         $html .= self::story_section( self::section_rule( $mark ), $headline, $body, $image_html, $link_url, $link_text );
         $html .= '</div>';
 
@@ -527,7 +537,7 @@ class PTK_Newsletter_Renderer {
             if ( $labeled ) {
                 $rule = self::section_rule( $eyebrow );
             } elseif ( $previous_unlabeled ) {
-                $rule = '<div style="height:1px;background:' . esc_attr( self::PALETTE['hairline'] ) . ';margin-bottom:16px;"></div>';
+                $rule = '<div style="height:1px;background:' . esc_attr( self::$t['palette']['hairline'] ) . ';margin-bottom:16px;"></div>';
             } else {
                 $rule = self::section_rule( 'More news' );
             }
@@ -537,7 +547,7 @@ class PTK_Newsletter_Renderer {
             self::record_section( $anchor_id, '' !== trim( $heading ) ? $heading : ( '' !== trim( $eyebrow ) ? $eyebrow : 'More news' ), $body );
 
             $padding = ( 0 === $i ) ? '40px 20px 8px' : '24px 20px 8px';
-            $html   .= '<div id="' . esc_attr( $anchor_id ) . '" style="font-family:' . self::FONT_SANS . ';color:' . esc_attr( self::PALETTE['text'] ) . ';background:' . esc_attr( self::PALETTE['surface'] ) . ';padding:' . $padding . ';box-sizing:border-box;">';
+            $html   .= '<div id="' . esc_attr( $anchor_id ) . '" style="font-family:' . self::$t['font_sans'] . ';color:' . esc_attr( self::$t['palette']['text'] ) . ';background:' . esc_attr( self::$t['palette']['surface'] ) . ';padding:' . $padding . ';box-sizing:border-box;">';
             $html   .= self::story_section( $rule, $heading, $body, self::maybe_image( $image_id, $card, $opts, $heading ), $link_url, $link_text );
             $html   .= '</div>';
         }
@@ -587,7 +597,7 @@ class PTK_Newsletter_Renderer {
         }
         self::record_section( $anchor_id, $qn_label, implode( ', ', $qn_teaser ) );
 
-        $html  = '<div id="' . esc_attr( $anchor_id ) . '" data-ptk-block="' . esc_attr( 'quick_notes' ) . '" style="font-family:' . self::FONT_SANS . ';color:' . esc_attr( self::PALETTE['text'] ) . ';background:' . esc_attr( self::PALETTE['surface'] ) . ';padding:40px 20px 24px;box-sizing:border-box;">';
+        $html  = '<div id="' . esc_attr( $anchor_id ) . '" data-ptk-block="' . esc_attr( 'quick_notes' ) . '" style="font-family:' . self::$t['font_sans'] . ';color:' . esc_attr( self::$t['palette']['text'] ) . ';background:' . esc_attr( self::$t['palette']['surface'] ) . ';padding:40px 20px 24px;box-sizing:border-box;">';
         $html .= '<div style="max-width:840px;margin:0 auto;">';
         $html .= self::section_rule( '' !== trim( $label ) ? $label : 'Quick notes' );
         // House style: the § rule above a list is its only strong line, and
@@ -597,13 +607,13 @@ class PTK_Newsletter_Renderer {
         $html .= '<div style="max-width:700px;">';
 
         foreach ( array_values( $valid ) as $i => $n ) {
-            $between = $i > 0 ? 'border-top:1px solid ' . esc_attr( self::PALETTE['hairline'] ) . ';' : '';
+            $between = $i > 0 ? 'border-top:1px solid ' . esc_attr( self::$t['palette']['hairline'] ) . ';' : '';
             $html   .= '<div style="padding:16px 0;' . $between . '">';
             if ( '' !== trim( $n['heading'] ) ) {
-                $html .= '<h3 style="font-family:' . self::FONT_SANS . ';font-size:17px;font-weight:700;line-height:1.35;color:' . esc_attr( self::PALETTE['text'] ) . ';margin:0 0 4px;">' . esc_html( $n['heading'] ) . '</h3>';
+                $html .= '<h3 style="font-family:' . self::$t['font_sans'] . ';font-size:17px;font-weight:700;line-height:1.35;color:' . esc_attr( self::$t['palette']['text'] ) . ';margin:0 0 4px;">' . esc_html( $n['heading'] ) . '</h3>';
             }
             if ( '' !== trim( $n['body'] ) ) {
-                $html .= '<div style="font-size:15px;line-height:1.6;color:' . esc_attr( self::PALETTE['muted'] ) . ';">' . self::rich( $n['body'] ) . '</div>';
+                $html .= '<div style="font-size:15px;line-height:1.6;color:' . esc_attr( self::$t['palette']['muted'] ) . ';">' . self::rich( $n['body'] ) . '</div>';
             }
             if ( '' !== trim( $n['link_url'] ) && '' !== trim( $n['link_text'] ) ) {
                 $html .= '<p style="margin:8px 0 0;"><a href="' . esc_url( $n['link_url'] ) . '" style="font-size:14px;font-weight:700;' . self::link_style() . '">' . esc_html( $n['link_text'] ) . '</a></p>';
@@ -647,17 +657,17 @@ class PTK_Newsletter_Renderer {
         $anchor_id = self::anchor_id( '', 'news' );
         self::record_section( $anchor_id, 'Got news? Put it in the newsletter', 'Send it our way and we\'ll get it in the next issue.' );
 
-        $html  = '<div id="' . esc_attr( $anchor_id ) . '" style="font-family:' . self::FONT_SANS . ';color:' . esc_attr( self::PALETTE['text'] ) . ';background:' . esc_attr( self::PALETTE['surface'] ) . ';padding:40px 20px 8px;box-sizing:border-box;">';
+        $html  = '<div id="' . esc_attr( $anchor_id ) . '" style="font-family:' . self::$t['font_sans'] . ';color:' . esc_attr( self::$t['palette']['text'] ) . ';background:' . esc_attr( self::$t['palette']['surface'] ) . ';padding:40px 20px 8px;box-sizing:border-box;">';
         $html .= '<div style="max-width:840px;margin:0 auto;">';
         $html .= self::section_rule( 'Your news' );
-        $html .= '<h2 style="font-family:' . self::FONT_SANS . ';font-weight:800;font-size:clamp(24px,5vw,30px);line-height:1.05;letter-spacing:-0.02em;margin:0 0 12px;color:' . esc_attr( self::PALETTE['text'] ) . ';">Got news? Put it in the newsletter.</h2>';
-        $html .= '<p style="font-size:16px;line-height:1.65;color:' . esc_attr( self::PALETTE['muted'] ) . ';margin:0 0 20px;max-width:620px;">Send it our way and we\'ll get it in the next issue.</p>';
+        $html .= '<h2 style="font-family:' . self::$t['font_sans'] . ';font-weight:800;font-size:clamp(24px,5vw,30px);line-height:1.05;letter-spacing:-0.02em;margin:0 0 12px;color:' . esc_attr( self::$t['palette']['text'] ) . ';">Got news? Put it in the newsletter.</h2>';
+        $html .= '<p style="font-size:16px;line-height:1.65;color:' . esc_attr( self::$t['palette']['muted'] ) . ';margin:0 0 20px;max-width:620px;">Send it our way and we\'ll get it in the next issue.</p>';
         $html .= '<p style="margin:20px 0 0;">';
         $news_label = '' !== $news_email ? 'Email your news to ' . $news_email . ' →' : 'Open the submission form →';
         $html .= '<a href="' . esc_url( $news_url ) . '" style="font-size:16px;font-weight:700;' . self::link_style() . '">' . esc_html( $news_label ) . '</a>';
         // Skip "Questions? Email …" when it would repeat the same address.
         if ( '' !== trim( $email ) && strtolower( trim( $email ) ) !== strtolower( $news_email ) ) {
-            $html .= ' <span style="font-size:16px;color:' . esc_attr( self::PALETTE['muted'] ) . ';">Questions? Email <a href="' . esc_url( 'mailto:' . $email ) . '" style="' . self::link_style() . '">' . esc_html( $email ) . '</a>.</span>';
+            $html .= ' <span style="font-size:16px;color:' . esc_attr( self::$t['palette']['muted'] ) . ';">Questions? Email <a href="' . esc_url( 'mailto:' . $email ) . '" style="' . self::link_style() . '">' . esc_html( $email ) . '</a>.</span>';
         }
         $html .= '</p>';
         $html .= '</div>';
@@ -692,15 +702,15 @@ class PTK_Newsletter_Renderer {
             return self::placeholder( 'footer', 'Your sign-off and links will appear here.', $opts );
         }
 
-        $html  = '<div data-ptk-block="' . esc_attr( 'footer' ) . '" style="font-family:' . self::FONT_SANS . ';color:' . esc_attr( self::PALETTE['text'] ) . ';background:' . esc_attr( self::PALETTE['surface'] ) . ';padding:40px 20px 32px;border-top:1px solid ' . esc_attr( self::PALETTE['hairline'] ) . ';box-sizing:border-box;">';
+        $html  = '<div data-ptk-block="' . esc_attr( 'footer' ) . '" style="font-family:' . self::$t['font_sans'] . ';color:' . esc_attr( self::$t['palette']['text'] ) . ';background:' . esc_attr( self::$t['palette']['surface'] ) . ';padding:40px 20px 32px;border-top:1px solid ' . esc_attr( self::$t['palette']['hairline'] ) . ';box-sizing:border-box;">';
         $html .= '<div style="max-width:840px;margin:0 auto;">';
 
         if ( '' !== trim( $signoff ) ) {
-            $html .= '<p style="font-size:17px;line-height:1.65;color:' . esc_attr( self::PALETTE['text'] ) . ';margin:0 0 28px;">' . self::rich( $signoff ) . '</p>';
+            $html .= '<p style="font-size:17px;line-height:1.65;color:' . esc_attr( self::$t['palette']['text'] ) . ';margin:0 0 28px;">' . self::rich( $signoff ) . '</p>';
         }
 
         if ( ! empty( $valid_links ) ) {
-            $html .= '<div style="border-top:1px solid ' . esc_attr( self::PALETTE['hairline'] ) . ';padding-top:24px;display:flex;flex-wrap:wrap;gap:24px;font-size:13px;color:' . esc_attr( self::PALETTE['muted'] ) . ';line-height:1.55;">';
+            $html .= '<div style="border-top:1px solid ' . esc_attr( self::$t['palette']['hairline'] ) . ';padding-top:24px;display:flex;flex-wrap:wrap;gap:24px;font-size:13px;color:' . esc_attr( self::$t['palette']['muted'] ) . ';line-height:1.55;">';
             foreach ( $valid_links as $link ) {
                 $html .= '<div><a href="' . esc_url( $link['url'] ) . '" style="' . self::link_style() . 'word-break:break-word;">' . esc_html( $link['label'] ) . '</a></div>';
             }
@@ -721,10 +731,10 @@ class PTK_Newsletter_Renderer {
         $html  = '<div style="max-width:840px;margin:0 auto;">';
         $html .= $rule_html;
         if ( '' !== trim( $headline ) ) {
-            $html .= '<h2 style="font-family:' . self::FONT_SANS . ';font-weight:800;font-size:clamp(24px,5vw,30px);line-height:1.05;letter-spacing:-0.02em;margin:0 0 12px;color:' . esc_attr( self::PALETTE['text'] ) . ';">' . esc_html( $headline ) . '</h2>';
+            $html .= '<h2 style="font-family:' . self::$t['font_sans'] . ';font-weight:800;font-size:clamp(24px,5vw,30px);line-height:1.05;letter-spacing:-0.02em;margin:0 0 12px;color:' . esc_attr( self::$t['palette']['text'] ) . ';">' . esc_html( $headline ) . '</h2>';
         }
         if ( '' !== trim( $body ) ) {
-            $html .= '<div style="font-size:16px;line-height:1.65;color:' . esc_attr( self::PALETTE['muted'] ) . ';margin:0 0 20px;max-width:620px;">' . self::rich( $body ) . '</div>';
+            $html .= '<div style="font-size:16px;line-height:1.65;color:' . esc_attr( self::$t['palette']['muted'] ) . ';margin:0 0 20px;max-width:620px;">' . self::rich( $body ) . '</div>';
         }
         if ( '' !== $image_html ) {
             $html .= '<figure style="margin:28px 0 0;">' . $image_html . '</figure>';
@@ -748,7 +758,7 @@ class PTK_Newsletter_Renderer {
         $link   = $on_navy
             ? 'color:#ffffff;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;'
             : self::link_style();
-        $strong = 'color:' . ( $on_navy ? '#ffffff' : self::PALETTE['text'] ) . ';';
+        $strong = 'color:' . ( $on_navy ? '#ffffff' : self::$t['palette']['text'] ) . ';';
         $html   = preg_replace( '/<a(\s+href="[^"]*")\s*>/i', '<a$1 style="' . $link . '">', $html );
         $html   = preg_replace( '/<strong>/i', '<strong style="' . $strong . '">', $html );
         return $html;
@@ -756,7 +766,7 @@ class PTK_Newsletter_Renderer {
 
     /** Navy text link with the house 1px underline (never a border hack). */
     private static function link_style() {
-        return 'color:' . self::PALETTE['primary'] . ';text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;';
+        return 'color:' . self::$t['palette']['primary'] . ';text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;';
     }
 
     /**
@@ -838,8 +848,8 @@ class PTK_Newsletter_Renderer {
 
     private static function section_rule( $mark, $margin_bottom = '16px' ) {
         return '<div style="display:flex;align-items:center;gap:18px;margin-bottom:' . esc_attr( $margin_bottom ) . ';">'
-            . '<div style="font-family:' . self::FONT_SERIF . ';font-style:italic;font-weight:500;font-size:15px;color:' . esc_attr( self::PALETTE['primary'] ) . ';white-space:nowrap;">§ ' . esc_html( $mark ) . '</div>'
-            . '<div style="flex:1;height:1px;background:' . esc_attr( self::PALETTE['text'] ) . ';min-width:20px;"></div>'
+            . '<div style="font-family:' . self::$t['font_serif'] . ';font-style:italic;font-weight:500;font-size:15px;color:' . esc_attr( self::$t['palette']['primary'] ) . ';white-space:nowrap;">§ ' . esc_html( $mark ) . '</div>'
+            . '<div style="flex:1;height:1px;background:' . esc_attr( self::$t['palette']['text'] ) . ';min-width:20px;"></div>'
             . '</div>';
     }
 
@@ -852,9 +862,9 @@ class PTK_Newsletter_Renderer {
         if ( empty( $opts['preview_placeholders'] ) ) {
             return '';
         }
-        return '<div data-ptk-block="' . esc_attr( $type ) . '" style="font-family:' . self::FONT_SANS
-            . ';background:' . esc_attr( self::PALETTE['surface'] ) . ';color:#9a9482;padding:26px 20px;'
-            . 'box-sizing:border-box;border:2px dashed ' . esc_attr( self::PALETTE['hairline'] ) . ';'
+        return '<div data-ptk-block="' . esc_attr( $type ) . '" style="font-family:' . self::$t['font_sans']
+            . ';background:' . esc_attr( self::$t['palette']['surface'] ) . ';color:#9a9482;padding:26px 20px;'
+            . 'box-sizing:border-box;border:2px dashed ' . esc_attr( self::$t['palette']['hairline'] ) . ';'
             . 'text-align:center;font-size:14px;">' . esc_html( $label ) . '</div>';
     }
 
