@@ -1,0 +1,136 @@
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800&family=Caveat:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  :root { --ink:#1a2f5c; --paper:#f4f1ea; --tape:rgba(255,210,63,.78); --note:#fff; --text:#2a2a2a; --muted:#5f5f5f; --line:#e4ded2; }
+  .hm-wrap { max-width:640px; margin:0 auto; background:var(--paper); font-family:Nunito,sans-serif; color:var(--text); }
+  .hm-sec { padding:30px 22px; }
+  .hand { font-family:Caveat,cursive; font-weight:700; }
+  .hm-label { font-size:11px; color:#8a7f6a; text-transform:uppercase; letter-spacing:.14em; font-weight:800; margin:0 0 10px; text-align:center; }
+  .note { background:var(--note); box-shadow:0 2px 8px rgba(0,0,0,.08); position:relative; padding:20px 20px 16px; }
+  .tape { position:absolute; top:-10px; left:50%; width:70px; height:20px; background:var(--tape); transform:translateX(-50%) rotate(2deg); }
+  .circle { font-family:Caveat,cursive; font-weight:700; color:var(--ink); border:2px solid var(--ink); border-radius:50%; width:56px; height:56px; display:flex; flex-direction:column; align-items:center; justify-content:center; line-height:.85; flex:0 0 auto; }
+  .photo { background:linear-gradient(135deg,#c9d6c3,#a8bba4); height:190px; display:flex; align-items:center; justify-content:center; color:#4d5f4a; font-size:12px; font-weight:700; }
+  .btn { display:inline-block; background:var(--ink); color:#fff; font-weight:800; font-size:14px; padding:11px 18px; border-radius:999px; text-decoration:none; }
+  .link { color:var(--ink); font-weight:800; font-size:14px; text-decoration:underline; text-underline-offset:3px; }
+  .chip { display:inline-block; font-family:Caveat,cursive; font-weight:700; font-size:17px; color:var(--ink); background:var(--tape); padding:0 8px; transform:rotate(-2deg); }
+  .callout-ann { position:absolute; right:-6px; top:-14px; }
+  @media (max-width:520px){ .hm-two{grid-template-columns:1fr !important;gap:22px !important;} }
+  .what { font-size:12px; color:#8a7f6a; margin:-6px 0 18px; font-style:italic; }
+</style>
+
+<h2>Section 2: a whole Hand-made issue</h2>
+<p class="subtitle">Every block the Builder makes, top to bottom, in Hand-made with Northeast's navy as the school color. The small italic notes say which block each part is. Tell me what you'd change. Too much, too little, or any one part.</p>
+
+<div class="hm-wrap">
+
+  <!-- HEADER / masthead -->
+  <div class="hm-sec" style="padding-bottom:18px;">
+    <p class="what">Masthead</p>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+      <div class="hand" style="font-size:20px;color:var(--ink);">Northeast Elementary PTA</div>
+      <a class="link" style="font-size:13px;" href="#">Join the PTA for 2026–2027 →</a>
+    </div>
+    <div class="hand" style="font-size:16px;color:#8a7f6a;margin-top:14px;">Newsletter No. 041 · 2026–2027</div>
+    <div class="hand" style="font-size:54px;line-height:.9;color:var(--text);margin:2px 0 8px;">Week of October 12</div>
+    <div style="font-size:13px;color:var(--muted);"><b style="color:var(--text);">Friday, October 9, 2026</b> · Spirit Week, the Book Fair, and a new crossing guard.</div>
+    <div style="height:2px;background:var(--ink);opacity:.25;margin-top:18px;border-radius:2px;transform:rotate(-.4deg);"></div>
+  </div>
+
+  <!-- ANNOUNCEMENT -->
+  <div class="hm-sec" style="padding-top:22px;">
+    <p class="what">The big announcement (the navy band in Editorial)</p>
+    <div class="note" style="transform:rotate(-1deg);padding:26px 22px 20px;">
+      <div class="tape"></div>
+      <div class="hand" style="font-size:22px;color:var(--ink);">Monday, October 12</div>
+      <div style="font-weight:800;font-size:28px;line-height:1.05;margin-top:2px;">Spirit Week starts Monday</div>
+      <div style="font-size:14px;line-height:1.55;margin-top:10px;color:#444;">Five days, five themes. Wear it, snap it, send it to us. The class with the most spirit wins extra recess on Friday.</div>
+      <div style="margin-top:16px;display:grid;gap:8px;">
+        <div style="display:flex;gap:14px;align-items:baseline;"><span class="hand" style="font-size:20px;color:var(--ink);min-width:86px;">Mon 12</span><span style="font-size:14px;">Pajama Day</span></div>
+        <div style="display:flex;gap:14px;align-items:baseline;"><span class="hand" style="font-size:20px;color:var(--ink);min-width:86px;">Wed 14</span><span style="font-size:14px;">Crazy Hair Day</span></div>
+        <div style="display:flex;gap:14px;align-items:baseline;"><span class="hand" style="font-size:20px;color:var(--ink);min-width:86px;">Fri 16</span><span style="font-size:14px;">Blue &amp; Gold Day</span></div>
+      </div>
+      <div style="margin-top:18px;"><a class="btn" href="#">See all five days</a></div>
+    </div>
+  </div>
+
+  <!-- EVENTS -->
+  <div class="hm-sec">
+    <p class="what">What's coming up (events from the calendar)</p>
+    <div class="hand" style="font-size:40px;line-height:.9;margin-bottom:18px;">What's coming up</div>
+    <div style="display:grid;gap:18px;">
+      <div style="display:flex;gap:16px;align-items:center;">
+        <div class="circle" style="transform:rotate(-5deg);"><span style="font-size:14px;">Oct</span><span style="font-size:28px;">14</span></div>
+        <div><span class="chip">this week</span><div style="font-weight:800;font-size:16px;margin-top:2px;">PTA General Meeting</div><div style="font-size:13px;color:var(--muted);">Wed · Library · 7:00 pm</div></div>
+      </div>
+      <div style="display:flex;gap:16px;align-items:center;">
+        <div class="circle" style="transform:rotate(4deg);"><span style="font-size:14px;">Oct</span><span style="font-size:28px;">16</span></div>
+        <div><div style="font-weight:800;font-size:16px;">Fall Book Fair</div><div style="font-size:13px;color:var(--muted);">Thu–Fri · Library · 8:30–3:00</div></div>
+      </div>
+      <div style="display:flex;gap:16px;align-items:center;">
+        <div class="circle" style="transform:rotate(-2deg);"><span style="font-size:14px;">Oct</span><span style="font-size:28px;">24</span></div>
+        <div><div style="font-weight:800;font-size:16px;">Fall Fest</div><div style="font-size:13px;color:var(--muted);">Sat · Back field · 11:00–3:00</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FEATURED STORY -->
+  <div class="hm-sec">
+    <p class="what">Top story (photo + words)</p>
+    <div style="background:#fff;padding:10px 10px 34px;box-shadow:0 2px 8px rgba(0,0,0,.1);transform:rotate(1.5deg);max-width:420px;margin:0 auto 22px;position:relative;">
+      <div class="tape" style="top:-10px;"></div>
+      <div class="photo">photo</div>
+      <div class="hand" style="font-size:20px;text-align:center;margin-top:8px;color:var(--muted);">Mr. Ortiz on his first morning</div>
+    </div>
+    <div style="font-weight:800;font-size:24px;line-height:1.1;">Meet our new crossing guard</div>
+    <div style="font-size:14px;line-height:1.6;margin-top:8px;color:#444;">Mr. Ortiz joins us at Grove &amp; Elm every morning from 7:45. Give him a wave, and please use the crosswalk, not the middle of the block.</div>
+    <div style="margin-top:12px;"><a class="link" href="#">Read more →</a></div>
+  </div>
+
+  <!-- STORY CARDS -->
+  <div class="hm-sec">
+    <p class="what">More stories (two or more, side by side)</p>
+    <div class="hm-two" style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+      <div class="note" style="transform:rotate(-1.2deg);padding:16px;">
+        <div class="tape" style="width:50px;height:16px;top:-8px;"></div>
+        <div style="font-weight:800;font-size:16px;line-height:1.15;">Box Tops are back</div>
+        <div style="font-size:13px;line-height:1.5;color:#555;margin-top:6px;">Scan your receipts in the app. Every one is 10¢ for the library.</div>
+        <div style="margin-top:8px;"><a class="link" style="font-size:13px;" href="#">How it works →</a></div>
+      </div>
+      <div class="note" style="transform:rotate(1deg);padding:16px;">
+        <div class="tape" style="width:50px;height:16px;top:-8px;transform:translateX(-50%) rotate(-3deg);"></div>
+        <div style="font-weight:800;font-size:16px;line-height:1.15;">Lost &amp; found overflows</div>
+        <div style="font-size:13px;line-height:1.5;color:#555;margin-top:6px;">Everything left goes to donation on Oct 30. Label those jackets!</div>
+        <div style="margin-top:8px;"><a class="link" style="font-size:13px;" href="#">See photos →</a></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- QUICK NOTES -->
+  <div class="hm-sec">
+    <p class="what">Quick notes</p>
+    <div class="hand" style="font-size:34px;line-height:.9;margin-bottom:14px;">Quick notes</div>
+    <div style="display:grid;gap:12px;">
+      <div style="display:flex;gap:12px;"><span class="hand" style="font-size:24px;color:var(--ink);line-height:1;">✓</span><div><div style="font-weight:800;font-size:15px;">Picture day retakes</div><div style="font-size:13px;color:var(--muted);">Thursday, Nov 5. Bring the order form back by Monday.</div></div></div>
+      <div style="display:flex;gap:12px;"><span class="hand" style="font-size:24px;color:var(--ink);line-height:1;">✓</span><div><div style="font-weight:800;font-size:15px;">Room parents wanted</div><div style="font-size:13px;color:var(--muted);">Two kindergarten classes still need one.</div></div></div>
+    </div>
+  </div>
+
+  <!-- NEWS CTA -->
+  <div class="hm-sec">
+    <p class="what">"Got news?" invitation</p>
+    <div style="border:2px dashed var(--ink);border-radius:14px;padding:20px;text-align:center;">
+      <div class="hand" style="font-size:30px;line-height:1;">Got news? Put it in the newsletter.</div>
+      <div style="font-size:13px;color:var(--muted);margin:6px 0 14px;">Send it by Wednesday for the next issue.</div>
+      <a class="btn" href="#">Send us your news</a>
+    </div>
+  </div>
+
+  <!-- FOOTER -->
+  <div class="hm-sec" style="padding-bottom:36px;">
+    <p class="what">Footer</p>
+    <div style="height:2px;background:var(--ink);opacity:.25;margin-bottom:18px;border-radius:2px;transform:rotate(.4deg);"></div>
+    <div class="hand" style="font-size:24px;color:var(--ink);">See you around Northeast!</div>
+    <div style="font-size:12px;color:var(--muted);margin-top:6px;line-height:1.6;">Northeast Elementary PTA · NortheastPTA@northeastpta.org<br>Follow us on Facebook · Join the PTA for 2026–2027</div>
+  </div>
+
+</div>

@@ -1,0 +1,234 @@
+# Newsletter themes: Editorial and Hand-made
+
+**Date:** 2026-10-06. **Status:** design approved section by section with Lucas in a
+visual brainstorm. Milestone A from the Newsletter Builder handoff.
+
+Mockups (brainstorm fragments; they were shown inside the brainstorm frame, so
+they look rougher when opened on their own):
+`specs/mockups/2026-10-06-themes-1-fun-direction.html` (the four directions),
+`-2-colors.html`, `-3-full-issue.html`, `-4-email-share.html`.
+
+---
+
+## 1. What this is
+
+A school picks how its newsletter looks. There are two looks:
+
+- **Editorial**, today's look and the default for every school: navy, Libre
+  Franklin + Newsreader, lots of white. Theme key `harbor-navy` (the key every
+  issue already carries).
+- **Hand-made**, new, theme key `hand-made`. It looks like a note sent home in a
+  backpack: handwritten headings (Caveat), notes taped to cream paper, circled
+  dates, Polaroid photos. Reading text stays in a plain sans (Nunito).
+
+Lucas chose Hand-made from four directions (Editorial, Playful & round, Bright &
+bold, Hand-made).
+
+The Builder's questions and fields do not change. A theme changes only how an
+issue is drawn.
+
+## 2. Decisions
+
+| Question | Decision |
+|---|---|
+| Which "fun"? | Hand-made (C). |
+| What does a theme change? | The newsletter page and the share picture fully. The email stays a plain, sturdy email that borrows as much of the look as email programs can handle (B, plus). |
+| Where do Hand-made's colors come from? | The **school's own color** is the ink (B), and schools can change it. Paper, note, tape and text colors are fixed. |
+| What happens to issues already sent? | **They keep their look** (B). The school's choice applies to new issues only. |
+| How is it built? | One drawing engine, with each theme described as data plus a few named touches (approach 1). Rejected: a second copy of the renderer (it drifts), and stylesheet theming (email drops stylesheets, school themes interfere). |
+
+## 3. What a school sees
+
+**Newsletter settings** gets a new card at the top: **"How should your newsletter
+look?"** Two picture choices side by side, *Editorial* and *Hand-made*, each a
+small preview of the example newsletter drawn in that look with this school's
+color. One is chosen; saving keeps it. Under the choices:
+"New issues use this look. Issues already sent keep theirs."
+
+**The school's color.** The existing card "Colors on the Instagram square"
+already stores the square's background color (`ptk_share_bg_color`, navy by
+default) and its text color. The background color becomes **"Your school's
+color"**, with one line saying it colors the share picture *and* Hand-made's
+handwriting and circled dates. No new color setting.
+
+**Newsletter Builder.** Nothing new to answer. The live preview draws the issue
+in its look. The last step (Publish & share) shows one quiet line,
+"This issue will look Hand-made." (or Editorial), linking to Newsletter
+settings.
+
+**Reopening an old issue** in the Builder draws it in the look it went out in,
+even after the school has switched.
+
+**Nothing changes for anyone** until a school picks Hand-made.
+
+## 4. Hand-made, block by block (the newsletter page)
+
+The ink is the school's color made readable against the paper (section 6).
+Everything else is fixed:
+
+| Token | Value |
+|---|---|
+| paper (page background) | `#f4f1ea` |
+| note (taped cards) | `#ffffff`, soft shadow |
+| text | `#2a2a2a` |
+| muted text | `#5f5f5f` |
+| hand-label grey | `#8a7f6a` |
+| hairline | `#e4ded2` |
+| tape | `#ffd23f` at about 80% |
+| hand font | Caveat 700 |
+| reading font | Nunito 500/700/800 |
+
+| Block | Hand-made treatment |
+|---|---|
+| Masthead | School name handwritten in ink; Join link in ink; "Newsletter No. 041 · 2026–2027" handwritten in hand-label grey; the week as a big handwritten headline; date + summary in Nunito; a slightly tilted hand-drawn rule (full width, never a side bar). |
+| Announcement (Editorial's navy band) | A white note, tilted about −1°, with a strip of tape on top. Handwritten date in ink, headline in Nunito 800, body in Nunito. A timeline's dates are handwritten in ink. The button is a round ink pill. |
+| What's coming up | Handwritten heading. Each date circled in ink (month small, day large), each circle tilted a little differently. "This week" / "Next week" labels become a yellow tape chip with handwriting. |
+| Top story | The photo as a taped Polaroid (white frame on all four sides, tilted about 1.5°). The story's existing small label (`eyebrow`, e.g. "Top story") is handwritten on the Polaroid's bottom margin; with no label the margin stays blank. The photo's alt text is never shown as a caption. Headline Nunito 800, body Nunito, link in ink. With no photo, the label is a handwritten line above the headline. |
+| More stories | Small taped notes, alternating tilt. Two side by side on wide screens, stacked on phones. |
+| Quick notes | Handwritten heading; a handwritten ink check mark beside each note. |
+| "Got news?" | A dashed ink box on all four sides (a cut-out coupon), handwritten heading, round ink button. |
+| Footer | Hand-drawn rule, handwritten sign-off "See you around {short school name}!", then the existing contact lines in Nunito. |
+
+The § section marks in Editorial have no Hand-made equivalent; Hand-made uses
+handwritten headings instead. The "Inside this issue" anchors and recorded
+sections (`last_sections()`) must stay identical between themes, because the
+email links to them.
+
+Tilts and shadows are decoration. If a block renders where transforms are
+unsupported, it is still a white note on cream paper, which is fine.
+
+## 5. Hand-made email and share picture
+
+**Email** (`PTK_Newsletter_Email`). Same teaser shape as today: masthead, greeting,
+the announcement as the one callout, "Inside this issue" rows, one button, no
+images. Hand-made changes only what email programs tolerate:
+
+- Body and outer background cream paper; the callout a white note with a
+  centered yellow tape bar above its text (a filled cell, not a border).
+- Headings (issue number, the week, the callout's date, "Inside this issue") use
+  `Caveat, Georgia, 'Times New Roman', serif` with italic as the fallback style.
+  Apple Mail and iPhone load Caveat from the Google Fonts link already in the
+  email head; Gmail and Outlook fall back to Georgia italic. Both must look
+  intentional.
+- Ink color for the issue number, dates, row titles and the button. The button
+  is rounded (Outlook squares it, which is acceptable).
+- "Inside this issue" rows keep their full-width hairline separators.
+
+**Share picture** (`PTK_Share_Image`, GD). Both variants:
+
+- **No photo:** cream paper fill; a tilted strip of tape across the top edge;
+  "Newsletter" handwritten in ink; the issue number very large, handwritten in
+  ink; "Week of October 12" in Nunito 800; the school name handwritten at the
+  foot.
+- **With a photo:** cream paper; the photo as a taped Polaroid (white frame,
+  slight tilt) with "No. 041 · Week of Oct 12" handwritten under the photo;
+  the school name handwritten at the foot, clear of the Polaroid.
+
+GD needs TTF files: `Caveat-Bold.ttf` and `Nunito-ExtraBold.ttf`, bundled in
+`assets/fonts/` with their OFL licence files, like the existing four.
+If FreeType cannot draw text on a host, the existing capability fallback
+applies unchanged.
+
+## 6. How it is built
+
+**`PTK_Newsletter_Theme`** (new, pure, no WordPress): the registry of themes.
+
+- `get( $key, $ink = null )` returns a theme array: the color tokens, the font
+  stacks, the Google Fonts families to load, and `key`. An unknown or empty key
+  returns Editorial.
+- Editorial's values are exactly today's `PTK_Newsletter_Renderer::PALETTE`,
+  `FONT_SANS`, `FONT_SERIF` and the email's color constants. They move here;
+  the old constants stay as aliases so nothing outside breaks.
+- Hand-made's ink is `$ink` passed through the existing contrast maths
+  (`PTK_Share_Color::readable_pair( $ink, paper )`), falling back to navy.
+- `keys()` and `label( $key )` ("Editorial", "Hand-made") for the settings card.
+
+**Renderer** (`PTK_Newsletter_Renderer::render()`): `$opts['theme']` (a key)
+selects the theme; default `harbor-navy`. Each block method reads colors and
+fonts from the theme instead of the constants. Hand-made's touches are small
+private helpers chosen by theme key: `note_open()/note_close()` (tape),
+`date_mark()` (circled date vs serif numeral), `photo_frame()` (Polaroid vs
+plain), `rule()` (wobbly vs straight), `heading()` (handwritten vs sans 800).
+With Editorial each helper returns exactly today's markup.
+
+**Fonts on the page.** `PTK_Newsletter_Post_Type` enqueues the Google Fonts URL
+for the issue's own theme (the one stored on the post), so a Hand-made issue
+loads Caveat + Nunito and an Editorial one loads only what it loads today.
+The Builder preview loads both.
+
+**Saving and remembering.**
+
+- New blog option `ptk_nl_theme_default`, `harbor-navy` when absent, set by the
+  settings card (validated against `PTK_Newsletter_Theme::keys()`).
+- `persist_newsletter()`: a **new** issue gets `ptk_nl_theme` =
+  the school's current default; an **existing** issue keeps its stored
+  `ptk_nl_theme` (blank or unknown is read as `harbor-navy`). Today the meta is
+  written unconditionally as `DEFAULT_THEME`; that line changes.
+- Every render call site passes the issue's theme: the Builder preview and save,
+  the email, the linked news post, the share page, and the example newsletter
+  (which takes the school's default, so the settings previews and the example
+  show the chosen look).
+- Published issues already store their rendered HTML in `post_content`, so a
+  sent issue's page never changes when the school switches.
+
+**Email.** `PTK_Newsletter_Email::build()` takes `$opts['theme']` and reads its
+colors and fonts from the theme, with the Hand-made treatments in section 5.
+
+**Share picture.** `PTK_Share_Image::render_png()` takes `theme` in `$args`;
+`font_files()` gains the two new TTFs. Hand-made draws its own layouts (section
+5) through new private helpers; Editorial's code path is untouched.
+
+## 7. Error handling
+
+- Unknown, blank or tampered theme keys (option, post meta, request) resolve to
+  Editorial. Never an error on screen.
+- A school color that cannot be read on cream paper is darkened by the existing
+  contrast guard. The settings card already says what it changed; its sentence
+  gains "and in your Hand-made newsletter".
+- A font that fails to load leaves the fallback stack, which must look deliberate
+  (Georgia italic for handwriting, system sans for Nunito).
+- A missing TTF on the server falls back to Editorial's square for that render,
+  and leaves a debug log line.
+
+## 8. Testing
+
+1. **Editorial must not change by a single byte.** Before any refactor, record
+   SHA-256 fingerprints of: the renderer's output for a set of fixture issues
+   (every block type, with and without photos, events in every date bucket);
+   the email for the same fixtures; and the share PNGs (flat and photo) drawn
+   with the Mac's own PHP + GD. After each stage, Editorial output must match.
+   Normalize nothing that could hide a real difference.
+2. **Unit tests** (plain PHP, `tests/`): theme registry (unknown key gives
+   Editorial; Hand-made ink is contrast-guarded; Editorial tokens equal the old
+   constants); new vs existing issue theme selection; `last_sections()` anchors
+   are identical between themes for the same blocks.
+3. **Clicking through Playground like a person:** choose Hand-made in Newsletter
+   settings and see both previews; build an issue and watch the live preview;
+   publish; copy the email and open it in a browser; confirm an older Editorial
+   issue still looks Editorial, including after reopening and re-saving it in
+   the Builder; switch back to Editorial and confirm the Hand-made issue keeps
+   its look.
+4. **Share pictures** rendered with the Mac's own PHP (Playground cannot draw
+   text) and looked at, both variants, with a long school name and a pale school
+   color.
+5. No one-sided borders anywhere (grep the new markup and CSS).
+
+## 9. Build order
+
+Each stage is committed on its own, with the Editorial fingerprint check passing:
+
+1. Fingerprints of today's output (before touching anything).
+2. `PTK_Newsletter_Theme` + tests; renderer and email read Editorial from it
+   (no visible change).
+3. Hand-made on the newsletter page.
+4. Hand-made email.
+5. Hand-made share picture (+ bundled fonts).
+6. Settings card, saving the default, per-issue theme on save, Builder line,
+   page font loading.
+
+## 10. Out of scope
+
+- More themes (the registry makes a third mostly data, but none is planned).
+- Choosing a theme per issue.
+- Changing the Builder's questions, or the Hub's own admin look.
+- Converting old issues to a new look.
