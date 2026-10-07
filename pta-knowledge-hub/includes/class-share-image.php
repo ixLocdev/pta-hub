@@ -24,6 +24,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 require_once dirname( __FILE__ ) . '/class-focal-point.php';
+require_once dirname( __FILE__ ) . '/class-share-color.php';
+require_once dirname( __FILE__ ) . '/class-newsletter-theme.php';
 
 class PTK_Share_Image {
 
@@ -79,6 +81,18 @@ class PTK_Share_Image {
             'date'    => $dir . 'Newsreader-Regular.ttf',
             'school'  => $dir . 'LibreFranklin-Bold.ttf',
         );
+    }
+
+    /**
+     * The extra face the Hand-made square draws with. Kept OUT of
+     * font_files(): render_png() refuses to draw if any font there is
+     * unreadable, and Editorial must never depend on Caveat. Checked only on
+     * the Hand-made path. (The "Week of ..." line reuses font_files()['issue'].)
+     *
+     * @return array<string,string>
+     */
+    public static function hand_font_files() {
+        return array( 'hand' => self::font_dir() . 'Caveat-Bold.ttf' );
     }
 
     /**
@@ -223,6 +237,20 @@ class PTK_Share_Image {
             return false;
         }
 
+        // Hand-made: its own picture. If Caveat is missing on this host, fall
+        // through and draw the Editorial square instead (never no square).
+        if ( isset( $args['theme'] ) && PTK_Newsletter_Theme::HANDMADE === PTK_Newsletter_Theme::normalize_key( $args['theme'] ) ) {
+            $hand = self::hand_font_files();
+            if ( is_readable( $hand['hand'] ) ) {
+                $png = self::render_handmade_png( $args, array_merge( $fonts, $hand ), $issue, $date, $school );
+                if ( false !== $png ) {
+                    return $png;
+                }
+            } elseif ( defined( 'WP_DEBUG' ) && WP_DEBUG ) {
+                error_log( 'PTK share square: Caveat-Bold.ttf is missing, drew the Editorial square instead.' );
+            }
+        }
+
         $im = imagecreatetruecolor( self::SIZE, self::SIZE );
         if ( ! $im ) {
             return false;
@@ -311,6 +339,15 @@ class PTK_Share_Image {
             }
         }
 
+        return self::encode_png( $im );
+    }
+
+    /**
+     * PNG bytes for a finished canvas, then frees it. Shared by both looks.
+     *
+     * @return string|false
+     */
+    private static function encode_png( $im ) {
         ob_start();
         imagepng( $im, null, 6 );
         $png = ob_get_clean();
@@ -321,6 +358,202 @@ class PTK_Share_Image {
         }
 
         return $png;
+    }
+
+    /* ------------------------------------------------------------------
+     * Hand-made: cream paper, tape, handwriting.
+     * ----------------------------------------------------------------*/
+
+    const HM_PHOTO_W  = 820;
+    const HM_PHOTO_H  = 462;
+    const HM_FRAME_W  = 860;
+    const HM_FRAME_H  = 600;
+    const HM_FRAME_Y  = 110;
+    const HM_TILT     = 2;
+
+    /**
+     * Where the Polaroid and the school name sit on a Hand-made photo
+     * square. The drawing and the "never overlap" test both read this.
+     *
+     * @return array{frame_top:int,frame_bottom:int,name_top:int,name_baseline:int,lines:array,size:int,line_height:int}
+     */
+    public static function handmade_photo_layout( $school, $hand_font ) {
+        $theta  = deg2rad( self::HM_TILT );
+        $half_h = ( self::HM_FRAME_H / 2 ) * cos( $theta ) + ( self::HM_FRAME_W / 2 ) * sin( $theta );
+        $cy     = self::HM_FRAME_Y + self::HM_FRAME_H / 2;
+
+        $layout = array(
+            'frame_top'    => (int) floor( $cy - $half_h ),
+            'frame_bottom' => (int) ceil( $cy + $half_h ),
+            'frame_cy'     => (int) $cy,
+            'lines'        => array(),
+            'size'         => 0,
+            'line_height'  => 0,
+            'name_baseline' => self::SIZE - self::PAD + 20,
+            'name_top'     => self::SIZE - self::PAD + 20,
+        );
+        if ( '' === $school ) {
+            return $layout;
+        }
+        list( $lines, $size ) = self::fit_block( $school, $hand_font, 84, 40, self::SIZE - 2 * self::PAD, 2 );
+        $lh                   = (int) round( $size * 1.08 );
+        $first_baseline       = $layout['name_baseline'] - ( count( $lines ) - 1 ) * $lh;
+        $layout['lines']      = $lines;
+        $layout['size']       = $size;
+        $layout['line_height'] = $lh;
+        $layout['name_top']   = (int) round( $first_baseline - $size * 0.75 );
+        return $layout;
+    }
+
+    /** A strip of tape, 85% yellow, rotated, centered on ($cx, $cy). */
+    private static function draw_tape( $im, $cx, $cy, $w, $h, $deg ) {
+        $tw = $w + 40;
+        $th = $h + 40;
+        $t  = imagecreatetruecolor( $tw, $th );
+        imagealphablending( $t, false );
+        $clear = imagecolorallocatealpha( $t, 0, 0, 0, 127 );
+        imagefilledrectangle( $t, 0, 0, $tw - 1, $th - 1, $clear );
+        $rgb = PTK_Share_Color::to_rgb( PTK_Newsletter_Theme::HAND['tape_hex'] );
+        $col = imagecolorallocatealpha( $t, $rgb[0], $rgb[1], $rgb[2], 19 );
+        imagefilledrectangle( $t, 20, 20, 20 + $w - 1, 20 + $h - 1, $col );
+        $r = imagerotate( $t, $deg, $clear );
+        if ( $r ) {
+            imagealphablending( $im, true );
+            imagecopy( $im, $r, (int) ( $cx - imagesx( $r ) / 2 ), (int) ( $cy - imagesy( $r ) / 2 ), 0, 0, imagesx( $r ), imagesy( $r ) );
+            self::free( $r );
+        }
+        self::free( $t );
+    }
+
+    /**
+     * The Hand-made square: flat, or a taped Polaroid when a photo can be drawn.
+     *
+     * @return string|false PNG bytes.
+     */
+    private static function render_handmade_png( array $args, array $fonts, $issue, $date, $school ) {
+        $ink_in = isset( $args['ink'] ) && '' !== $args['ink'] ? $args['ink'] : ( isset( $args['background'] ) ? $args['background'] : self::GROUND );
+        $theme  = PTK_Newsletter_Theme::get( PTK_Newsletter_Theme::HANDMADE, $ink_in );
+        $hand   = $theme['hand'];
+
+        $im = imagecreatetruecolor( self::SIZE, self::SIZE );
+        if ( ! $im ) {
+            return false;
+        }
+        $paper = self::allocate( $im, $hand['paper'] );
+        $ink   = self::allocate( $im, $hand['ink'] );
+        $dark  = self::allocate( $im, $hand['text'] );
+        imagefilledrectangle( $im, 0, 0, self::SIZE - 1, self::SIZE - 1, $paper );
+
+        $font  = $fonts['hand'];
+        $left  = self::PAD;
+        $width = self::SIZE - 2 * self::PAD;
+        $label = ( '' !== $issue ) ? PTK_Share_Text::issue_label( $issue ) : '';
+        $week  = self::dateline( $date );
+
+        // A photo, if one can be drawn: crop it exactly the way Editorial
+        // does (focal point + zoom), then use the clear top 16:9 strip.
+        $photo = null;
+        $photo_id = isset( $args['photo_id'] ) ? absint( $args['photo_id'] ) : 0;
+        if ( $photo_id > 0 && function_exists( 'get_attached_file' ) ) {
+            $tmp = imagecreatetruecolor( self::SIZE, self::SIZE );
+            if ( $tmp ) {
+                if ( self::draw_square_photo( $tmp, $photo_id, $args ) ) {
+                    $photo = imagecreatetruecolor( self::HM_PHOTO_W, self::HM_PHOTO_H );
+                    if ( $photo ) {
+                        imagecopyresampled( $photo, $tmp, 0, 0, 0, 0, self::HM_PHOTO_W, self::HM_PHOTO_H, self::SIZE, self::PHOTO_BAND_TOP );
+                    }
+                }
+                self::free( $tmp );
+            }
+        }
+
+        if ( $photo ) {
+            $layout = self::handmade_photo_layout( $school, $font );
+
+            $pad = 40;
+            $cw  = self::HM_FRAME_W + 2 * $pad;
+            $ch  = self::HM_FRAME_H + 2 * $pad;
+            $fr  = imagecreatetruecolor( $cw, $ch );
+            imagealphablending( $fr, false );
+            $clear = imagecolorallocatealpha( $fr, 0, 0, 0, 127 );
+            imagefilledrectangle( $fr, 0, 0, $cw - 1, $ch - 1, $clear );
+            imagealphablending( $fr, true );
+            // A soft shadow: a few stacked translucent rectangles.
+            for ( $i = 10; $i >= 1; $i-- ) {
+                $sh = imagecolorallocatealpha( $fr, 0, 0, 0, 125 );
+                imagefilledrectangle( $fr, $pad - $i + 2, $pad - $i + 8, $pad + self::HM_FRAME_W + $i + 2, $pad + self::HM_FRAME_H + $i + 8, $sh );
+            }
+            $white = self::allocate( $fr, $hand['note'] );
+            imagefilledrectangle( $fr, $pad, $pad, $pad + self::HM_FRAME_W - 1, $pad + self::HM_FRAME_H - 1, $white );
+            imagecopy( $fr, $photo, $pad + 20, $pad + 20, 0, 0, self::HM_PHOTO_W, self::HM_PHOTO_H );
+            self::free( $photo );
+
+            // Caption in the bottom margin, centered.
+            $short = preg_replace( '/\b([A-Z][a-z]{2})[a-z]+(?= \d)/', '$1', $week );
+            $parts = array();
+            if ( '' !== $label ) {
+                $parts[] = 'No. ' . $label;
+            }
+            if ( '' !== $short ) {
+                $parts[] = $short;
+            }
+            $caption = implode( ' ' . "\xC2\xB7" . ' ', $parts );
+            if ( '' !== $caption ) {
+                $fr_ink = self::allocate( $fr, $hand['ink'] );
+                $csize  = self::fit_text( $caption, $font, 58, 28, self::HM_FRAME_W - 80 );
+                $cwid   = self::text_width( $caption, $font, $csize );
+                $margin_top = $pad + 20 + self::HM_PHOTO_H;
+                $margin_h   = self::HM_FRAME_H - 20 - self::HM_PHOTO_H;
+                imagettftext( $fr, $csize, 0, (int) ( ( $cw - $cwid ) / 2 ), (int) ( $margin_top + $margin_h / 2 + $csize * 0.28 ), $fr_ink, $font, $caption );
+            }
+
+            $rot = imagerotate( $fr, self::HM_TILT, $clear );
+            self::free( $fr );
+            if ( $rot ) {
+                imagealphablending( $im, true );
+                imagecopy( $im, $rot, (int) ( self::SIZE / 2 - imagesx( $rot ) / 2 ), (int) ( $layout['frame_cy'] - imagesy( $rot ) / 2 ), 0, 0, imagesx( $rot ), imagesy( $rot ) );
+                self::free( $rot );
+            }
+            // Tape across the frame's top edge.
+            self::draw_tape( $im, self::SIZE / 2 + 6, self::HM_FRAME_Y + 6, 230, 64, 3 );
+
+            // School name, handwritten, centered, clear of the frame.
+            $baseline = $layout['name_baseline'] - ( count( $layout['lines'] ) - 1 ) * $layout['line_height'];
+            foreach ( $layout['lines'] as $line ) {
+                $lw = self::text_width( $line, $font, $layout['size'] );
+                imagettftext( $im, $layout['size'], 0, (int) ( ( self::SIZE - $lw ) / 2 ), $baseline, $ink, $font, $line );
+                $baseline += $layout['line_height'];
+            }
+            return self::encode_png( $im );
+        }
+
+        // Flat: tape across the top edge, then the words.
+        self::draw_tape( $im, self::SIZE / 2, 10, 280, 74, -3 );
+
+        imagettftext( $im, 84, 0, $left, 205, $ink, $font, 'Newsletter' );
+
+        if ( '' !== $label ) {
+            // Fit by the INK width and draw at the ink's left edge: the
+            // measure ignores the glyph's left side bearing, which at this
+            // size is large enough to push a "1" off the right edge.
+            $size = self::fit_text( $label, $font, 460, 200, $width );
+            $box  = imagettfbbox( $size, 0, $font, $label );
+            imagettftext( $im, $size, 0, (int) ( $left - $box[0] ), 625, $ink, $font, $label );
+        }
+        if ( '' !== $week ) {
+            $size = self::fit_text( $week, $fonts['issue'], 58, 30, $width );
+            imagettftext( $im, $size, 0, $left, 755, $dark, $fonts['issue'], $week );
+        }
+        if ( '' !== $school ) {
+            list( $lines, $size ) = self::fit_block( $school, $font, 84, 40, $width, 2 );
+            $lh       = (int) round( $size * 1.08 );
+            $baseline = self::SIZE - self::PAD + 20 - ( count( $lines ) - 1 ) * $lh;
+            foreach ( $lines as $line ) {
+                imagettftext( $im, $size, 0, $left, $baseline, $ink, $font, $line );
+                $baseline += $lh;
+            }
+        }
+        return self::encode_png( $im );
     }
 
     /**
@@ -891,8 +1124,17 @@ class PTK_Share_Image {
         // callers that have no photo colors at all -- append the photo pair
         // to its result rather than widening it, so a school that changes
         // only the photo text/bar color still regenerates.
+        // The issue's look. Editorial adds nothing to the hash, so every
+        // existing Editorial square stays as it is.
+        $theme = PTK_Newsletter_Theme::EDITORIAL;
+        if ( class_exists( 'PTK_Newsletter_Look' ) ) {
+            $look  = PTK_Newsletter_Look::for_issue( $post_id );
+            $theme = isset( $look['theme'] ) ? $look['theme'] : $theme;
+        }
+
         $current_hash = PTK_Share_Data::square_inputs_hash( $issue, $date, $school, $background, $text, $photo_id, $photo_focal_x, $photo_focal_y, $photo_zoom, $version )
-            . '|' . $photo_text . $photo_bar;
+            . '|' . $photo_text . $photo_bar
+            . ( PTK_Newsletter_Theme::EDITORIAL !== $theme ? '|' . $theme : '' );
         $exists       = $square['image_id'] && self::attachment_exists( $square['image_id'] );
 
         if ( ! self::should_regenerate( $square['hash'], $current_hash, $exists, false ) ) {
@@ -918,6 +1160,7 @@ class PTK_Share_Image {
             'photo_zoom'     => $photo_zoom,
             'photo_text'     => $photo_text,
             'photo_bar'      => $photo_bar,
+            'theme'          => $theme,
         ) );
 
         if ( ! is_string( $png ) || '' === $png ) {

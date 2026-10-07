@@ -155,6 +155,33 @@ ptk_test_ok(
     'attachment_filename strips anything that is not a letter, digit or dash'
 );
 
+// ---------------------------------------------------------------------
+// Hand-made square (Task 8)
+// ---------------------------------------------------------------------
+require_once __DIR__ . '/../includes/class-newsletter-theme.php';
+$hand_fonts = $t::hand_font_files();
+ptk_test_ok( array( 'hand' ) === array_keys( $hand_fonts ) && is_readable( $hand_fonts['hand'] ), 'Caveat is bundled' );
+ptk_test_ok( ! isset( $t::font_files()['hand'] ), 'Editorial font list does not depend on Caveat' );
+
+if ( $caps['gd'] && $caps['freetype'] ) {
+    $hm   = array_merge( $args, array( 'theme' => 'hand-made', 'ink' => '#1a2f5c' ) );
+    $flat = $t::render_png( $hm );
+    ptk_test_ok( is_string( $flat ) && '' !== $flat, 'Hand-made flat square draws' );
+    $im = imagecreatefromstring( $flat );
+    ptk_test_ok( 1080 === imagesx( $im ) && 1080 === imagesy( $im ), 'Hand-made square is 1080 x 1080' );
+    $c = imagecolorsforindex( $im, imagecolorat( $im, 20, 1060 ) );
+    ptk_test_ok( 0xf4 === $c['red'] && 0xf1 === $c['green'] && 0xea === $c['blue'], 'cream paper at the corner' );
+    ptk_test_ok( $flat !== $t::render_png( $args ), 'differs from the Editorial square' );
+    ptk_test_ok( $t::render_png( array_merge( $args, array( 'theme' => 'harbor-navy' ) ) ) === $t::render_png( $args ), 'an Editorial theme draws exactly the Editorial square' );
+
+    // The photo square: the Polaroid must end above where the school name starts.
+    foreach ( array( 'Northeast Elementary School PTA', 'The Parent Teacher Association of Northeast Elementary School, Montclair', 'NE PTA' ) as $name ) {
+        $lay = $t::handmade_photo_layout( $name, $hand_fonts['hand'] );
+        ptk_test_ok( $lay['frame_bottom'] < $lay['name_top'], 'Polaroid ends (' . $lay['frame_bottom'] . ') above the school name (' . $lay['name_top'] . '): ' . $name );
+        ptk_test_ok( $lay['name_baseline'] <= 1080, 'school name stays on the canvas: ' . $name );
+    }
+}
+
 ptk_test_done();
 }
 
@@ -534,5 +561,32 @@ $two_w = PTK_Share_Image::text_width( 'Alpha Beta', $school_font, 40 ) + 2;
 list( $tl, $ts ) = PTK_Share_Image::fit_block( 'Alpha Beta', $school_font, 54, 22, $two_w, 2 );
 ptk_test_ok( 1 === count( $tl ), 'a two-word name shrinks onto one line rather than splitting one-and-one' );
 ptk_test_ok( ! PTK_Share_Image::is_widowed( $tl ), 'and is not widowed' );
+
+// ---------------------------------------------------------------------
+// Hand-made square (Task 8)
+// ---------------------------------------------------------------------
+require_once __DIR__ . '/../includes/class-newsletter-theme.php';
+$hand_fonts = $t::hand_font_files();
+ptk_test_ok( array( 'hand' ) === array_keys( $hand_fonts ) && is_readable( $hand_fonts['hand'] ), 'Caveat is bundled' );
+ptk_test_ok( ! isset( $t::font_files()['hand'] ), 'Editorial font list does not depend on Caveat' );
+
+if ( $caps['gd'] && $caps['freetype'] ) {
+    $hm   = array_merge( $args, array( 'theme' => 'hand-made', 'ink' => '#1a2f5c' ) );
+    $flat = $t::render_png( $hm );
+    ptk_test_ok( is_string( $flat ) && '' !== $flat, 'Hand-made flat square draws' );
+    $im = imagecreatefromstring( $flat );
+    ptk_test_ok( 1080 === imagesx( $im ) && 1080 === imagesy( $im ), 'Hand-made square is 1080 x 1080' );
+    $c = imagecolorsforindex( $im, imagecolorat( $im, 20, 1060 ) );
+    ptk_test_ok( 0xf4 === $c['red'] && 0xf1 === $c['green'] && 0xea === $c['blue'], 'cream paper at the corner' );
+    ptk_test_ok( $flat !== $t::render_png( $args ), 'differs from the Editorial square' );
+    ptk_test_ok( $t::render_png( array_merge( $args, array( 'theme' => 'harbor-navy' ) ) ) === $t::render_png( $args ), 'an Editorial theme draws exactly the Editorial square' );
+
+    // The photo square: the Polaroid must end above where the school name starts.
+    foreach ( array( 'Northeast Elementary School PTA', 'The Parent Teacher Association of Northeast Elementary School, Montclair', 'NE PTA' ) as $name ) {
+        $lay = $t::handmade_photo_layout( $name, $hand_fonts['hand'] );
+        ptk_test_ok( $lay['frame_bottom'] < $lay['name_top'], 'Polaroid ends (' . $lay['frame_bottom'] . ') above the school name (' . $lay['name_top'] . '): ' . $name );
+        ptk_test_ok( $lay['name_baseline'] <= 1080, 'school name stays on the canvas: ' . $name );
+    }
+}
 
 ptk_test_done();

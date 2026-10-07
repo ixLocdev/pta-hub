@@ -3,9 +3,15 @@ Fonts bundled for the share square (PTK_Share_Image).
   LibreFranklin-Bold.ttf        Libre Franklin 700
   LibreFranklin-ExtraBold.ttf   Libre Franklin 800
   Newsreader-Regular.ttf        Newsreader 400
+  Caveat-Bold.ttf               Caveat 700 (Hand-made theme, 2026-10)
 
 Both families are licensed under the SIL Open Font License 1.1, which permits
-bundling and redistribution -- see OFL-LibreFranklin.txt and OFL-Newsreader.txt.
+bundling and redistribution -- see OFL-LibreFranklin.txt, OFL-Newsreader.txt
+and OFL-Caveat.txt.
+
+Caveat came from github.com/googlefonts/caveat (fonts/ttf/Caveat-Bold.ttf,
+303,088 B) and was subset the same way, plus U+00B7 (the middle dot the
+Hand-made square writes between "No. 041" and the week).
 
 Source: Google Fonts (fonts.gstatic.com), then subset with pyftsubset to the
 Latin range only (U+0020-007E, U+00A0-00FF, plus en/em dashes, curly quotes and
