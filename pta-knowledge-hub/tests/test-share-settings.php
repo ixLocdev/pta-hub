@@ -2,6 +2,7 @@
 require __DIR__ . '/bootstrap.php';
 require __DIR__ . '/../includes/class-newsletter-data.php';
 require __DIR__ . '/../includes/class-share-color.php';
+require __DIR__ . '/../includes/class-newsletter-theme.php';
 require __DIR__ . '/../includes/class-share-settings.php';
 
 set_error_handler( function ( $errno, $errstr ) {
@@ -11,6 +12,10 @@ set_error_handler( function ( $errno, $errstr ) {
 } );
 
 $t = 'PTK_Share_Settings';
+
+ptk_test_ok( 'hand-made' === $t::look_choice( 'hand-made' ), 'Hand-made accepted' );
+ptk_test_ok( 'harbor-navy' === $t::look_choice( '<script>' ), 'junk becomes Editorial' );
+ptk_test_ok( 'harbor-navy' === $t::look_choice( null ), 'missing becomes Editorial' );
 
 // ---------------------------------------------------------------------
 // validate_facebook_url()

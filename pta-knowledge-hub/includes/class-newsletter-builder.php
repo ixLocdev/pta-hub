@@ -1581,6 +1581,9 @@ class PTK_Newsletter_Builder {
                         <?php /* Rendered outside #ptk-nl-form on purpose: it has its own <form>s, and forms can't nest. */ ?>
                         <?php self::render_preview_panel( $edit_id ); ?>
 
+                        <?php $look = PTK_Newsletter_Look::for_issue( $edit_id ); ?>
+                        <p class="ptk-nl-look-line" data-step="5">This issue will look <?php echo esc_html( PTK_Newsletter_Theme::label( $look['theme'] ) ); ?>. <a href="<?php echo esc_url( PTK_Share_Settings::page_url() ); ?>">Change how new issues look</a></p>
+
                         <?php /* Same pattern as the preview panel: a sibling of #ptk-nl-form with its own
                                 data-step="5", so showStep() owns it. It saves by AJAX, never by this form. */ ?>
                         <?php if ( class_exists( 'PTK_Share_Panel' ) ) : ?>

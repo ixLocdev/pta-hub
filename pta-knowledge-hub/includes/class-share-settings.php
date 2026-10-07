@@ -372,6 +372,48 @@ class PTK_Share_Settings {
     /**
      * Save all seven fields. Nonce-checked POST to admin-post.php.
      */
+    /** The newsletter look a form submitted: a known theme key, else Editorial. */
+    public static function look_choice( $submitted ) {
+        return PTK_Newsletter_Theme::normalize_key( $submitted );
+    }
+
+    /**
+     * A small picture of the newsletter's top (masthead + one announcement) in
+     * a given look, as an <iframe srcdoc>. Decorative: the visible label lives
+     * outside it.
+     */
+    private static function look_preview( $theme_key, $ink ) {
+        $blocks = array(
+            array(
+                'type' => PTK_Newsletter_Data::TYPE_HEADER,
+                'data' => array(
+                    'school_name' => wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ),
+                    'headline'    => 'Week of October 12',
+                    'summary'     => '',
+                    'greeting'    => '',
+                ),
+            ),
+            array(
+                'type' => PTK_Newsletter_Data::TYPE_ANNOUNCEMENT,
+                'data' => array(
+                    'when'     => 'Monday, October 12',
+                    'headline' => 'Spirit Week starts Monday',
+                    'text'     => 'Five days, five themes.',
+                ),
+            ),
+        );
+        $html = PTK_Newsletter_Renderer::render( $blocks, array(
+            'theme'       => $theme_key,
+            'ink'         => $ink,
+            'school_name' => wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ),
+            'logo_url'    => '',
+        ) );
+        $t   = PTK_Newsletter_Theme::get( $theme_key, $ink );
+        $doc = '<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="' . esc_url( $t['fonts_url_page'] ) . '">'
+            . '<style>html,body{margin:0;overflow:hidden;}body{width:600px;}</style></head><body>' . $html . '</body></html>';
+        return '<iframe class="ptk-ss-look-frame" scrolling="no" tabindex="-1" aria-hidden="true" title="" srcdoc="' . esc_attr( $doc ) . '"></iframe>';
+    }
+
     public static function handle_save() {
         if ( ! current_user_can( 'manage_options' ) ) {
             wp_die( 'Only this site’s administrators can change the newsletter settings.', 'Not allowed', array( 'response' => 403 ) );
@@ -398,6 +440,14 @@ class PTK_Share_Settings {
             'gcal_typed'    => '',
             'gcal_result'   => '',
         );
+
+        // ---- How the newsletter looks ----
+        $look_before = PTK_Newsletter_Look::school_theme();
+        $look_new    = self::look_choice( isset( $_POST['ptk_nl_theme_default'] ) ? sanitize_text_field( wp_unslash( $_POST['ptk_nl_theme_default'] ) ) : $look_before );
+        update_option( PTK_Newsletter_Look::DEFAULT_OPTION, $look_new );
+        if ( $look_new !== $look_before ) {
+            $notice['messages'][] = array( 'ok', 'Saved. New newsletters will look ' . PTK_Newsletter_Theme::label( $look_new ) . '.' );
+        }
 
         // ---- Background color ----
         $bg_choice = self::submitted_color(
@@ -732,6 +782,9 @@ class PTK_Share_Settings {
         $drawn      = PTK_Share_Color::readable_pair( $text_value, $bg_value );
         $text_typed = '' !== $notice['color_error'] ? (string) $notice['color_typed'] : $text_value;
 
+        $look_current = PTK_Newsletter_Look::school_theme();
+        $look_ink     = PTK_Newsletter_Look::school_ink();
+
         $fb_value    = '' !== $notice['fb_error'] ? (string) $notice['fb_typed'] : (string) get_option( self::FB_OPTION, '' );
         $join_value  = '' !== $notice['join_error'] ? (string) $notice['join_typed'] : (string) get_option( self::JOIN_OPTION, '' );
         $news_value  = '' !== $notice['news_error'] ? (string) $notice['news_typed'] : (string) get_option( self::NEWS_OPTION, '' );
@@ -741,7 +794,7 @@ class PTK_Share_Settings {
         ?>
         <div class="wrap ptk-share-settings">
             <h1>Newsletter settings</h1>
-            <p class="ptk-ss-intro">Set these once and every newsletter carries them automatically: the two colors on the Instagram square, your Facebook group, the links families use to join, send news, and see the calendar, and where questions should go. Leave anything blank to leave it out of the newsletter -- nothing here is required.</p>
+            <p class="ptk-ss-intro">Set these once and every newsletter carries them automatically: how your newsletter looks, your school&#8217;s color, your Facebook group, the links families use to join, send news, and see the calendar, and where questions should go. Leave anything blank to leave it out of the newsletter -- nothing here is required.</p>
 
             <?php foreach ( (array) $notice['messages'] as $msg ) :
                 if ( ! is_array( $msg ) || count( $msg ) < 2 ) {
@@ -758,12 +811,26 @@ class PTK_Share_Settings {
                 <input type="hidden" name="action" value="<?php echo esc_attr( self::ACTION ); ?>">
                 <?php wp_nonce_field( self::ACTION ); ?>
 
-                <h2>Colors on the Instagram square</h2>
-                <p>Two colors: the square's background and its text. Leave either one alone and it uses the default shown below.</p>
+                <h2>How should your newsletter look?</h2>
+                <div class="ptk-ss-looks" role="radiogroup" aria-label="How should your newsletter look?">
+                    <?php foreach ( PTK_Newsletter_Theme::keys() as $look_key ) : ?>
+                        <label class="ptk-ss-look">
+                            <span class="ptk-ss-look-pic"><?php echo self::look_preview( $look_key, $look_ink ); // phpcs:ignore WordPress.Security.EscapeOutput -- built and escaped in look_preview(). ?></span>
+                            <span class="ptk-ss-look-name">
+                                <input type="radio" name="ptk_nl_theme_default" value="<?php echo esc_attr( $look_key ); ?>"<?php checked( $look_key, $look_current ); ?>>
+                                <?php echo esc_html( PTK_Newsletter_Theme::label( $look_key ) ); ?>
+                            </span>
+                        </label>
+                    <?php endforeach; ?>
+                </div>
+                <p class="description">New issues use this look. Issues already sent keep theirs.</p>
+
+                <h2>Your school&#8217;s color</h2>
+                <p>Your school&#8217;s color and the text on your share picture. Leave either one alone and it uses the default shown below.</p>
 
                 <div class="ptk-ss-color">
                     <div class="ptk-ss-colorfield">
-                        <label for="ptk-share-bg-color"><strong>Background</strong> -- default navy (#1a2f5c)</label>
+                        <label for="ptk-share-bg-color"><strong>Your school&#8217;s color</strong> -- default navy (#1a2f5c)</label>
                         <div class="ptk-ss-picker">
                             <input type="color" id="ptk-share-bg-color" name="ptk_share_bg_color" value="<?php echo esc_attr( $bg_value ); ?>" data-ptk-bg-picker>
                             <label for="ptk-share-bg-color-hex" class="screen-reader-text">Background color code</label>
@@ -771,10 +838,11 @@ class PTK_Share_Settings {
                             <input type="hidden" name="ptk_share_bg_color_initial" value="<?php echo esc_attr( $bg_value ); ?>">
                         </div>
                         <p class="ptk-ss-field-error" id="ptk-share-bg-error" role="alert"><?php echo esc_html( $notice['bg_error'] ); ?></p>
+                        <p class="description">Used for your share pictures and your newsletter: Editorial&#8217;s headline band, dates and buttons, or Hand-made&#8217;s handwriting and circled dates.</p>
                     </div>
 
                     <div class="ptk-ss-colorfield">
-                        <label for="ptk-share-color"><strong>Text</strong> -- default white (#ffffff)</label>
+                        <label for="ptk-share-color"><strong>Text on your share picture</strong> -- default white (#ffffff)</label>
                         <div class="ptk-ss-picker">
                             <input type="color" id="ptk-share-color" name="ptk_share_color" value="<?php echo esc_attr( $text_value ); ?>" data-ptk-text-picker>
                             <label for="ptk-share-color-hex" class="screen-reader-text">Text color code</label>

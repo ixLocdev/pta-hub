@@ -1035,6 +1035,8 @@
             '<!DOCTYPE html><html><head><meta charset="utf-8">' +
             // The house fonts: without them the preview shows Helvetica.
             '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;600;700;800&family=Newsreader:ital,opsz,wght@0,6..72,500;1,6..72,500&display=swap">' +
+            // Hand-made's handwriting + rounded body fonts.
+            '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Nunito:wght@400;500;700;800&display=swap">' +
             '<style>' + PREVIEW_STYLE + '</style></head>' +
             '<body style="margin:0;width:' + PREVIEW_WIDTH + 'px">' + html + '</body></html>'
         );
