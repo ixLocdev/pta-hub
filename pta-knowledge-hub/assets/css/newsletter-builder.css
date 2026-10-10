@@ -1705,3 +1705,9 @@ body.ptk-hub-look .ptk-nl-preview-toggle {
         padding: 16px;
     }
 }
+
+/* "This issue will look Hand-made." on the last step. */
+.ptk-nl-look-line {
+    margin: 12px 0;
+    font-size: 13px;
+}

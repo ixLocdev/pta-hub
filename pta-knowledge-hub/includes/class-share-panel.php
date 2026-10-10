@@ -826,7 +826,11 @@ class PTK_Share_Panel {
         // every time. Only wired up for the PHOTO layout (draw_photo_words())
         // -- a flat (no-photo) square keeps today's server-only behavior,
         // which is already instant enough for a plain color change.
-        $canvas_enabled = ! $square['custom'] && $photo['photo_id'] > 0;
+        // The canvas only knows Editorial's photo layout; a Hand-made issue's
+        // Polaroid square comes from the server render alone.
+        $is_hand        = class_exists( 'PTK_Newsletter_Look' )
+            && PTK_Newsletter_Theme::HANDMADE === PTK_Newsletter_Look::for_issue( $post_id )['theme'];
+        $canvas_enabled = ! $square['custom'] && $photo['photo_id'] > 0 && ! $is_hand;
         $canvas_data    = array();
         if ( $canvas_enabled ) {
             $photo_src = (string) wp_get_attachment_image_url( $photo['photo_id'], 'large' );
