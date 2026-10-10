@@ -439,6 +439,8 @@ class PTK_Share_Settings {
             'gcal_error'    => '',
             'gcal_typed'    => '',
             'gcal_result'   => '',
+            'school_error'  => '',
+            'school_typed'  => '',
         );
 
         // ---- How the newsletter looks ----
@@ -447,6 +449,24 @@ class PTK_Share_Settings {
         update_option( PTK_Newsletter_Look::DEFAULT_OPTION, $look_new );
         if ( $look_new !== $look_before ) {
             $notice['messages'][] = array( 'ok', 'Saved. New newsletters will look ' . PTK_Newsletter_Theme::label( $look_new ) . '.' );
+        }
+
+        // ---- The school's color (its own setting, independent of the share colors) ----
+        $school_choice = self::submitted_color(
+            isset( $_POST['ptk_school_color'] ) ? (string) wp_unslash( $_POST['ptk_school_color'] ) : '',
+            isset( $_POST['ptk_school_color_hex'] ) ? sanitize_text_field( wp_unslash( $_POST['ptk_school_color_hex'] ) ) : '',
+            isset( $_POST['ptk_school_color_initial'] ) ? sanitize_text_field( wp_unslash( $_POST['ptk_school_color_initial'] ) ) : ''
+        );
+        if ( '' !== $school_choice['error'] ) {
+            $notice['school_error'] = $school_choice['error'];
+            $notice['school_typed'] = isset( $_POST['ptk_school_color_hex'] ) ? substr( sanitize_text_field( wp_unslash( $_POST['ptk_school_color_hex'] ) ), 0, 40 ) : '';
+            $notice['messages'][] = array( 'error', 'Your school’s color was not saved. ' . $school_choice['error'] );
+        } else {
+            $school_previous = PTK_Newsletter_Look::school_ink();
+            update_option( PTK_Newsletter_Look::COLOR_OPTION, $school_choice['value'] );
+            if ( $school_previous !== PTK_Newsletter_Theme::normalize_ink( $school_choice['value'] ) ) {
+                $notice['messages'][] = array( 'ok', sprintf( 'Your school’s color saved: %s.', $school_choice['value'] ) );
+            }
         }
 
         // ---- Background color ----
@@ -784,6 +804,9 @@ class PTK_Share_Settings {
 
         $look_current = PTK_Newsletter_Look::school_theme();
         $look_ink     = PTK_Newsletter_Look::school_ink();
+        $school_value = $look_ink;
+        $school_typed = '' !== $notice['school_error'] ? (string) $notice['school_typed'] : $school_value;
+        $school_band  = PTK_Newsletter_Theme::band( $look_ink );
 
         $fb_value    = '' !== $notice['fb_error'] ? (string) $notice['fb_typed'] : (string) get_option( self::FB_OPTION, '' );
         $join_value  = '' !== $notice['join_error'] ? (string) $notice['join_typed'] : (string) get_option( self::JOIN_OPTION, '' );
@@ -794,7 +817,7 @@ class PTK_Share_Settings {
         ?>
         <div class="wrap ptk-share-settings">
             <h1>Newsletter settings</h1>
-            <p class="ptk-ss-intro">Set these once and every newsletter carries them automatically: how your newsletter looks, your school&#8217;s color, your Facebook group, the links families use to join, send news, and see the calendar, and where questions should go. Leave anything blank to leave it out of the newsletter -- nothing here is required.</p>
+            <p class="ptk-ss-intro">Set these once and every newsletter carries them automatically: how your newsletter looks and your school&#8217;s color, the two colors on the Instagram square, your Facebook group, the links families use to join, send news, and see the calendar, and where questions should go. Leave anything blank to leave it out of the newsletter -- nothing here is required.</p>
 
             <?php foreach ( (array) $notice['messages'] as $msg ) :
                 if ( ! is_array( $msg ) || count( $msg ) < 2 ) {
@@ -825,12 +848,26 @@ class PTK_Share_Settings {
                 </div>
                 <p class="description">New issues use this look. Issues already sent keep theirs.</p>
 
-                <h2>Your school&#8217;s color</h2>
-                <p>Your school&#8217;s color and the text on your share picture. Leave either one alone and it uses the default shown below.</p>
+                <div class="ptk-ss-colorfield">
+                    <label for="ptk-school-color"><strong>Your school&#8217;s color</strong> -- default navy (#1a2f5c)</label>
+                    <div class="ptk-ss-picker">
+                        <input type="color" id="ptk-school-color" name="ptk_school_color" value="<?php echo esc_attr( $school_value ); ?>" data-ptk-school-picker>
+                        <label for="ptk-school-color-hex" class="screen-reader-text">School color code</label>
+                        <input type="text" id="ptk-school-color-hex" name="ptk_school_color_hex" class="ptk-ss-hex" value="<?php echo esc_attr( $school_typed ); ?>" maxlength="7" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="1a2f5c" data-ptk-school-hex aria-describedby="ptk-school-color-error"<?php echo '' !== $notice['school_error'] ? ' aria-invalid="true"' : ''; ?>>
+                        <input type="hidden" name="ptk_school_color_initial" value="<?php echo esc_attr( $school_value ); ?>">
+                    </div>
+                    <p class="ptk-ss-field-error" id="ptk-school-color-error" role="alert"><?php echo esc_html( $notice['school_error'] ); ?></p>
+                    <p class="description">Used for your newsletter: Editorial&#8217;s headline band, dates and buttons, or Hand-made&#8217;s handwriting and circled dates.<?php if ( $school_band !== $school_value ) : ?> In your newsletter it is darkened to <code><?php echo esc_html( $school_band ); ?></code> so the words on it can be read.<?php endif; ?></p>
+                </div>
+
+                <hr>
+
+                <h2>Colors on the Instagram square</h2>
+                <p>Two colors: the square's background and its text. Leave either one alone and it uses the default shown below.</p>
 
                 <div class="ptk-ss-color">
                     <div class="ptk-ss-colorfield">
-                        <label for="ptk-share-bg-color"><strong>Your school&#8217;s color</strong> -- default navy (#1a2f5c)</label>
+                        <label for="ptk-share-bg-color"><strong>Background</strong> -- default navy (#1a2f5c)</label>
                         <div class="ptk-ss-picker">
                             <input type="color" id="ptk-share-bg-color" name="ptk_share_bg_color" value="<?php echo esc_attr( $bg_value ); ?>" data-ptk-bg-picker>
                             <label for="ptk-share-bg-color-hex" class="screen-reader-text">Background color code</label>
@@ -838,11 +875,10 @@ class PTK_Share_Settings {
                             <input type="hidden" name="ptk_share_bg_color_initial" value="<?php echo esc_attr( $bg_value ); ?>">
                         </div>
                         <p class="ptk-ss-field-error" id="ptk-share-bg-error" role="alert"><?php echo esc_html( $notice['bg_error'] ); ?></p>
-                        <p class="description">Used for your share pictures and your newsletter: Editorial&#8217;s headline band, dates and buttons, or Hand-made&#8217;s handwriting and circled dates.</p>
                     </div>
 
                     <div class="ptk-ss-colorfield">
-                        <label for="ptk-share-color"><strong>Text on your share picture</strong> -- default white (#ffffff)</label>
+                        <label for="ptk-share-color"><strong>Text</strong> -- default white (#ffffff)</label>
                         <div class="ptk-ss-picker">
                             <input type="color" id="ptk-share-color" name="ptk_share_color" value="<?php echo esc_attr( $text_value ); ?>" data-ptk-text-picker>
                             <label for="ptk-share-color-hex" class="screen-reader-text">Text color code</label>

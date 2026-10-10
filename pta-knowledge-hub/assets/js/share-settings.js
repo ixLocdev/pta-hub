@@ -159,6 +159,9 @@
 
         wireSimpleRolesReveal(form);
 
+        // The school's color has no live preview; it only keeps picker and code in step.
+        wireColorField(form, '[data-ptk-school-picker]', '[data-ptk-school-hex]', function () {});
+
         var preview = form.querySelector('[data-preview]');
         var note = form.querySelector('[data-preview-note]');
         if (!preview || !note) {

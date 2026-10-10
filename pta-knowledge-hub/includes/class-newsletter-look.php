@@ -3,7 +3,8 @@
  * Which look a newsletter issue is drawn in.
  *
  * A school picks a default look (Newsletter settings) and has one color
- * ("Your school's color", the share square's background option). A NEW
+ * (the school's color, its own setting in Newsletter settings, navy by
+ * default; it is separate from the share picture's colors). A NEW
  * issue takes both at the moment it is first saved; an EXISTING issue keeps
  * the theme and ink stored on it, so sent issues never change. Issues saved
  * before themes existed carry theme "harbor-navy" and no ink: navy.
@@ -18,6 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 class PTK_Newsletter_Look {
 
     const DEFAULT_OPTION = 'ptk_nl_theme_default';
+    const COLOR_OPTION   = 'ptk_school_color';
     const META_THEME     = 'ptk_nl_theme';
     const META_INK       = 'ptk_nl_ink';
 
@@ -41,8 +43,9 @@ class PTK_Newsletter_Look {
         return PTK_Newsletter_Theme::normalize_key( get_option( self::DEFAULT_OPTION, PTK_Newsletter_Theme::EDITORIAL ) );
     }
 
+    /** The school's color: its own setting, navy until a school picks one. */
     public static function school_ink() {
-        return PTK_Newsletter_Theme::normalize_ink( PTK_Share_Color::square_background_color() );
+        return PTK_Newsletter_Theme::normalize_ink( get_option( self::COLOR_OPTION, PTK_Newsletter_Theme::NAVY ) );
     }
 
     /** The look for a brand-new issue. */

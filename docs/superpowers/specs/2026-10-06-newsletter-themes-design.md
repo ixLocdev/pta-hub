@@ -36,6 +36,7 @@ issue is drawn.
 | What does a theme change? | The newsletter page and the share picture fully. The email stays a plain, sturdy email that borrows as much of the look as email programs can handle (B, plus). |
 | Where do Hand-made's colors come from? | The **school's own color** is the ink (B), and schools can change it. Paper, note, tape and text colors are fixed. |
 | Does Editorial take the school's color too? | **Yes** (Lucas, after reading the first draft). Everywhere Editorial uses navy today it uses the school's color instead, contrast-guarded. Navy stays the default, so a school that never changed its color sees no difference. |
+| Where does the school color live? | Its own setting, `ptk_school_color` (2026-10-10). The share background was tried first, but schools may invert their square (Northeast: white with navy text), which would have turned Northeast's newsletter grey. |
 | Does an old issue keep its color as well as its look? | Yes. Each issue remembers the color it went out in, like its theme. |
 | What happens to issues already sent? | **They keep their look** (B). The school's choice applies to new issues only. |
 | How is it built? | One drawing engine, with each theme described as data plus a few named touches (approach 1). Rejected: a second copy of the renderer (it drifts), and stylesheet theming (email drops stylesheets, school themes interfere). |
@@ -48,12 +49,13 @@ small preview of the example newsletter drawn in that look with this school's
 color. One is chosen; saving keeps it. Under the choices:
 "New issues use this look. Issues already sent keep theirs."
 
-**The school's color.** The existing card "Colors on the Instagram square"
-already stores the square's background color (`ptk_share_bg_color`, navy by
-default) and its text color. The background color becomes **"Your school's
-color"**, with one line saying it colors the share picture *and* the
-newsletter: Editorial's announcement band, dates, headings marks and buttons,
-or Hand-made's handwriting and circled dates. No new color setting.
+**The school's color.** A new field, **"Your school's color"**, sits directly
+under the look choices. It is its own setting (`ptk_school_color`, navy by
+default), separate from the share picture. The share picture's two colors
+(background and text, card "Colors on the Instagram square") are left exactly
+as they were. A line under the field says what it colors: Editorial's headline
+band, dates and buttons, or Hand-made's handwriting and circled dates, and, if
+the color has to be darkened to be read, what it becomes.
 
 **Newsletter Builder.** Nothing new to answer. The live preview draws the issue
 in its look. The last step (Publish & share) shows one quiet line,
@@ -63,16 +65,14 @@ settings.
 **Reopening an old issue** in the Builder draws it in the look it went out in,
 even after the school has switched.
 
-**Nothing changes for a school that has never changed its color** until it picks
-Hand-made. A school that already set a non-navy square color sees that color in
-its *next* Editorial issue (sent issues are untouched). Before release, check
-each of the eleven sites' `ptk_share_bg_color` and tell Lucas which schools
-that affects.
+**Nothing changes for any school** until it picks Hand-made or sets a school
+color: the color starts as navy everywhere, whatever its share picture colors
+are.
 
 ## 4a. Editorial in the school's color
 
 Editorial keeps every layout, font and size it has today. Only the navy-family
-colors become derived from the school's color (`ptk_share_bg_color`, default
+colors become derived from the school's color (`ptk_school_color`, default
 `#1a2f5c`). From today's `PALETTE`:
 
 | Today | Becomes |
@@ -202,11 +202,11 @@ The Builder preview loads both, added beside the Builder's existing
   (the email's internal `last_sections()` render passes the same theme and ink).
   The example newsletter writes `ptk_nl_ink` from the school's current color,
   beside its `ptk_nl_theme` line.
-- **The share square is the exception and keeps today's behavior:** its
-  background is still the school's *current* square color, as now, and an
-  uploaded custom square is untouched. Only its theme comes from the issue.
-  So an old Editorial issue whose school later changed color has a navy page and
-  a square in the new color, exactly as today.
+- **The share square's colors are untouched:** Editorial's square keeps using
+  the share picture's own background and text colors, as now, and an uploaded
+  custom square is untouched. The theme comes from the issue. Hand-made's
+  square draws in the issue's stored ink (`ptk_nl_ink`), falling back to the
+  square's background only if no ink is passed.
 - Every render call site passes the issue's theme:
   `class-newsletter-builder.php` (preview, about line 428, and save via
   `render_opts()`, which today hard-codes the theme), `class-newsletter-email.php`
@@ -231,7 +231,7 @@ from the theme's font families. The email's own internal
 `ensure_square( $post_id, $args )` reads the issue's theme from the post's
 `ptk_nl_theme` and passes it on. The square is cached by an inputs hash
 (`PTK_Share_Data::square_inputs_hash()` plus the photo pair). The hash already
-includes the background color. The theme key is appended at the
+includes the background color. The theme key and the issue's ink are appended at the
 `ensure_square()` call site, the same way the photo pair is (the unit-tested
 `square_inputs_hash()` signature does not change), and only when the theme is
 not `harbor-navy`. So a Hand-made issue never reuses an Editorial square, and
@@ -242,8 +242,7 @@ existing Editorial hashes do not change, so no existing square is regenerated.
 - Unknown, blank or tampered theme keys (option, post meta, request) resolve to
   Editorial. Never an error on screen.
 - A school color that cannot be read on cream paper is darkened by the existing
-  contrast guard. The settings card already says what it changed; its sentence
-  gains "and in your Hand-made newsletter".
+  contrast guard. The "Your school's color" field already says what it changed ("In your newsletter it is darkened to ...").
 - A font that fails to load leaves the fallback stack, which must look deliberate
   (Georgia italic for handwriting, system sans for Nunito).
 - A missing TTF on the server falls back to Editorial's square for that render,

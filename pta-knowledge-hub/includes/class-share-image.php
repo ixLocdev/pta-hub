@@ -1127,14 +1127,16 @@ class PTK_Share_Image {
         // The issue's look. Editorial adds nothing to the hash, so every
         // existing Editorial square stays as it is.
         $theme = PTK_Newsletter_Theme::EDITORIAL;
+        $ink   = '';
         if ( class_exists( 'PTK_Newsletter_Look' ) ) {
             $look  = PTK_Newsletter_Look::for_issue( $post_id );
             $theme = isset( $look['theme'] ) ? $look['theme'] : $theme;
+            $ink   = isset( $look['ink'] ) ? (string) $look['ink'] : '';
         }
 
         $current_hash = PTK_Share_Data::square_inputs_hash( $issue, $date, $school, $background, $text, $photo_id, $photo_focal_x, $photo_focal_y, $photo_zoom, $version )
             . '|' . $photo_text . $photo_bar
-            . ( PTK_Newsletter_Theme::EDITORIAL !== $theme ? '|' . $theme : '' );
+            . ( PTK_Newsletter_Theme::EDITORIAL !== $theme ? '|' . $theme . $ink : '' );
         $exists       = $square['image_id'] && self::attachment_exists( $square['image_id'] );
 
         if ( ! self::should_regenerate( $square['hash'], $current_hash, $exists, false ) ) {
@@ -1161,6 +1163,7 @@ class PTK_Share_Image {
             'photo_text'     => $photo_text,
             'photo_bar'      => $photo_bar,
             'theme'          => $theme,
+            'ink'            => $ink,
         ) );
 
         if ( ! is_string( $png ) || '' === $png ) {
