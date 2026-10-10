@@ -783,6 +783,7 @@ class PTK_Share_Settings {
             'fb_error' => '', 'fb_typed' => '',
             'bg_error' => '', 'bg_typed' => '',
             'color_error' => '', 'color_typed' => '',
+            'school_error' => '', 'school_typed' => '',
             'join_error' => '', 'join_typed' => '',
             'news_error' => '', 'news_typed' => '',
             'cal_error' => '', 'cal_typed' => '',
