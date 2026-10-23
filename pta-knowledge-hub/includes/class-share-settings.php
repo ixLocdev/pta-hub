@@ -668,7 +668,7 @@ class PTK_Share_Settings {
             }
         }
 
-        // ---- The new Hub look (per-site, ships off) ----
+        // ---- The new Hub look (per-site, on by default) ----
         $look_before = PTK_Hub_Look::on();
         update_option( PTK_Hub_Look::OPTION, PTK_Hub_Look::sanitize_choice( isset( $_POST['ptk_hub_new_look'] ) ? wp_unslash( $_POST['ptk_hub_new_look'] ) : null ) );
         $look_after = PTK_Hub_Look::on();
@@ -994,7 +994,7 @@ class PTK_Share_Settings {
                         Use the new PTA Hub look on this site
                     </label>
                 </p>
-                <p class="description">A calmer, plainer set of screens, with plain-English questions instead of technical labels. Off by default while it is being tested &mdash; turning it on changes only what you and other volunteers see when you sign in, never what families see on the website.</p>
+                <p class="description">A calmer, plainer set of screens, with plain-English questions instead of technical labels. On for every school &mdash; it changes only what you and other volunteers see when you sign in, never what families see on the website.</p>
 
                 <?php if ( class_exists( 'PTK_Simple_Mode' ) ) :
                     $simple_roles = PTK_Simple_Mode::default_roles_for_site();

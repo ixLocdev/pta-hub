@@ -4,11 +4,18 @@ require __DIR__ . '/../includes/class-hub-look.php';
 
 $t = 'PTK_Hub_Look';
 
-// The option name and its default: off, always, until a site opts in.
+// The option name and what a stored value means. An absent option is on --
+// on() reads it with a '1' default.
 ptk_test_ok( 'ptk_hub_new_look' === $t::OPTION, 'option is ptk_hub_new_look' );
-ptk_test_ok( false === $t::on_for( '' ), 'an unset option means off' );
+ptk_test_ok( false === $t::on_for( '' ), 'an empty stored value means off' );
 ptk_test_ok( false === $t::on_for( '0' ), '"0" means off' );
 ptk_test_ok( true === $t::on_for( '1' ), '"1" means on' );
+
+// The one-time switch-on (4.35.0): runs until its flag is set, then never again.
+ptk_test_ok( 'ptk_hub_new_look_turned_on' === $t::TURNED_ON, 'flag is ptk_hub_new_look_turned_on' );
+ptk_test_ok( true === $t::should_turn_on( '' ), 'no flag yet: turn it on' );
+ptk_test_ok( true === $t::should_turn_on( false ), 'missing flag: turn it on' );
+ptk_test_ok( false === $t::should_turn_on( '1' ), 'flag set: leave the site\'s choice alone' );
 
 // Which admin screens the look applies to. Hook suffixes, not guesses.
 ptk_test_ok( true === $t::is_hub_screen( 'pta_knowledge_page_ptk-welcome', '' ), 'a Hub settings page is a Hub screen' );

@@ -2,9 +2,11 @@
 /**
  * The switch that decides whether a site sees the redesigned Hub at all.
  *
- * Ships OFF. While it is off nothing about the admin changes: the new
- * stylesheet and fonts are never enqueued, no body class is added, and
- * PTK_Welcome renders exactly what it rendered before.
+ * On by default since 4.35.0, and switched on once for every site that
+ * already had it off (see turn_on_once()); a site can still turn it off.
+ * While it is off nothing about the admin changes: the new stylesheet and
+ * fonts are never enqueued, no body class is added, and PTK_Welcome
+ * renders exactly what it rendered before.
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -13,8 +15,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class PTK_Hub_Look {
 
-    /** Per-site option. '1' = on. Absent or '0' = off. */
+    /** Per-site option. '1' or absent = on. '0' = off. */
     const OPTION = 'ptk_hub_new_look';
+
+    /** Per-site flag: the 4.35.0 one-time switch-on has run here. */
+    const TURNED_ON = 'ptk_hub_new_look_turned_on';
 
     /**
      * Hub pages registered by this plugin, by their page slug. Later phases
@@ -43,6 +48,26 @@ class PTK_Hub_Look {
     public static function init() {
         add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue' ) );
         add_filter( 'admin_body_class', array( __CLASS__, 'body_class' ) );
+        add_action( 'init', array( __CLASS__, 'turn_on_once' ) );
+    }
+
+    /** Pure: should the one-time switch-on still run, given its flag? */
+    public static function should_turn_on( $flag ) {
+        return '1' !== (string) $flag;
+    }
+
+    /**
+     * Turn the look on, once per site. Saving the settings page stores an
+     * unticked box as '0', so a new default alone would never reach a school
+     * that had already set up its newsletter. After this runs once, the
+     * site's own choice stands -- turning it off again sticks.
+     */
+    public static function turn_on_once() {
+        if ( ! self::should_turn_on( get_option( self::TURNED_ON, '' ) ) ) {
+            return;
+        }
+        update_option( self::OPTION, '1' );
+        update_option( self::TURNED_ON, '1' );
     }
 
     /** Pure: is the stored option value "on"? */
@@ -52,7 +77,7 @@ class PTK_Hub_Look {
 
     /** Is the new look on for this site? */
     public static function on() {
-        return self::on_for( get_option( self::OPTION, '0' ) );
+        return self::on_for( get_option( self::OPTION, '1' ) );
     }
 
     /**
