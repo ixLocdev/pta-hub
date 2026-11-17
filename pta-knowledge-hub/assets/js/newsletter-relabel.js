@@ -70,14 +70,21 @@ var PTK_DAY_MS = 24 * 60 * 60 * 1000;
  *
  * @param {string} eventISO 'YYYY-MM-DD'
  * @param {string} todayISO 'YYYY-MM-DD'
+ * @param {string} [endISO] last day of an event over several days: it counts
+ *                          as this week, not past, until that day is over
  * @return {'past'|'this-week'|'next-week'|'upcoming'}
  */
-function ptkRelabelForDate( eventISO, todayISO ) {
+function ptkRelabelForDate( eventISO, todayISO, endISO ) {
     var eventMs = ptkParseISODateUTC( eventISO );
     var todayMs = ptkParseISODateUTC( todayISO );
 
     if ( eventMs === null || todayMs === null ) {
         return 'upcoming';
+    }
+
+    var endMs = endISO ? ptkParseISODateUTC( endISO ) : null;
+    if ( endMs !== null && eventMs < todayMs && endMs >= todayMs ) {
+        eventMs = todayMs;
     }
 
     // The "past" check runs BEFORE the week-window check on purpose: an
@@ -117,10 +124,11 @@ function ptkRelabelForDate( eventISO, todayISO ) {
  *
  * @param {string} dateISO  'YYYY-MM-DD'
  * @param {string} todayISO 'YYYY-MM-DD'
+ * @param {string} [endISO] last day, for an event over several days
  * @return {boolean}
  */
-function ptkIsPast( dateISO, todayISO ) {
-    return 'past' === ptkRelabelForDate( dateISO, todayISO );
+function ptkIsPast( dateISO, todayISO, endISO ) {
+    return 'past' === ptkRelabelForDate( dateISO, todayISO, endISO );
 }
 
 /**
@@ -187,7 +195,8 @@ function ptkInitRelabel() {
 
     pills.forEach( function( el ) {
         var date   = el.getAttribute( 'data-event-date' );
-        var bucket = ptkRelabelForDate( date, today );
+        var end    = el.getAttribute( 'data-event-end' );
+        var bucket = ptkRelabelForDate( date, today, end );
         var label  = PTK_EVENT_LABELS[ bucket ] || PTK_EVENT_LABELS.upcoming;
         el.textContent = label;
 
@@ -197,7 +206,7 @@ function ptkInitRelabel() {
         if ( ! row ) {
             return;
         }
-        var look    = ptkRowLook( row, ptkIsPast( date, today ) );
+        var look    = ptkRowLook( row, ptkIsPast( date, today, end ) );
         var numeral = row.querySelector( '[data-event-numeral]' );
         row.style.opacity = look.opacity;
         if ( numeral ) {

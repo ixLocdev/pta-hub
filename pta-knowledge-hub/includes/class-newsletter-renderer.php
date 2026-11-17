@@ -430,10 +430,12 @@ class PTK_Newsletter_Renderer {
             $hand_rows = array();
             foreach ( $rows as $row ) {
                 $date   = isset( $row['date'] ) ? self::str( $row['date'] ) : '';
-                $bucket = ( '' !== $date ) ? PTK_Newsletter_Data::relabel_for_date( $date, $today ) : 'upcoming';
+                $end    = isset( $row['end'] ) ? self::str( $row['end'] ) : '';
+                $bucket = ( '' !== $date ) ? PTK_Newsletter_Data::relabel_for_date( $date, $today, $end ) : 'upcoming';
                 $dt     = '' !== $date ? DateTime::createFromFormat( '!Y-m-d', $date ) : false;
                 $hand_rows[] = array(
                     'date'      => $date,
+                    'end'       => $end,
                     'title'     => isset( $row['title'] ) ? self::str( $row['title'] ) : '',
                     'desc_html' => self::rich( isset( $row['desc'] ) ? self::str( $row['desc'] ) : '' ),
                     'month'     => $dt ? $dt->format( 'M' ) : '',
@@ -471,8 +473,9 @@ class PTK_Newsletter_Renderer {
             $title = isset( $row['title'] ) ? self::str( $row['title'] ) : '';
             $desc  = isset( $row['desc'] ) ? self::str( $row['desc'] ) : '';
 
+            $end    = isset( $row['end'] ) ? self::str( $row['end'] ) : '';
             $bucket = ( '' !== $date )
-                ? PTK_Newsletter_Data::relabel_for_date( $date, $today )
+                ? PTK_Newsletter_Data::relabel_for_date( $date, $today, $end )
                 : 'upcoming';
             $label  = isset( self::EVENT_LABELS[ $bucket ] ) ? self::EVENT_LABELS[ $bucket ] : self::EVENT_LABELS['upcoming'];
             $past   = ( 'past' === $bucket );
@@ -505,7 +508,7 @@ class PTK_Newsletter_Renderer {
             $html .= '<div style="font-size:17px;font-weight:600;line-height:1.35;margin-bottom:4px;">' . esc_html( $title ) . '</div>';
             $html .= '<div style="font-size:14px;color:' . esc_attr( self::$t['palette']['muted'] ) . ';line-height:1.5;">' . self::rich( $desc ) . '</div>';
             $html .= '</div>';
-            $html .= '<span data-event-date="' . esc_attr( $date ) . '" data-default="' . esc_attr( $label ) . '" style="' . esc_attr( $pill_style ) . '">' . esc_html( $label ) . '</span>';
+            $html .= '<span data-event-date="' . esc_attr( $date ) . '"' . ( '' !== $end ? ' data-event-end="' . esc_attr( $end ) . '"' : '' ) . ' data-default="' . esc_attr( $label ) . '" style="' . esc_attr( $pill_style ) . '">' . esc_html( $label ) . '</span>';
             $html .= '</div>';
         }
 

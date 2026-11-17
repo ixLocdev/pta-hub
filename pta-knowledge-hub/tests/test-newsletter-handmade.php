@@ -81,4 +81,12 @@ $mixed = PTK_Newsletter_Renderer::render( array(
 ), array_merge( $page_opts, array( 'theme' => 'hand-made', 'ink' => '#1a2f5c' ) ) );
 ptk_test_ok( 1 === substr_count( $mixed, 'Real card' ) && 1 === substr_count( $mixed, 'box-shadow:0 2px 8px rgba(0,0,0,0.08)' ), 'empty story card skipped' );
 ptk_test_ok( false === strpos( $mixed, '<p' ), 'no <p> in the Hand-made greeting' );
+$hand_multi = PTK_Newsletter_Renderer::render(
+    PTK_Newsletter_Data::sanitize_blocks( array( array( 'type' => 'events', 'data' => array( 'rows' => array(
+        array( 'date' => '2026-11-16', 'end' => '2026-11-18', 'title' => 'Book Fair', 'desc' => '' ),
+    ) ) ) ) ),
+    array_merge( $page_opts, array( 'theme' => 'hand-made', 'ink' => '#1a2f5c', 'today' => '2026-11-17' ) )
+);
+ptk_test_ok( strpos( $hand_multi, 'data-event-end="2026-11-18"' ) !== false && strpos( $hand_multi, '>Past<' ) === false, 'hand-made: an event still running carries its last day and is not Past' );
+
 ptk_test_done();

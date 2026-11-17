@@ -63,4 +63,12 @@ $s = PTK_Newsletter_Data::timeline_states( array( array( 'date' => '', 'time' =>
 ptk_test_ok( $s === array( array( 'past' => false, 'deadline' => true ) ), 'a row with no date is never past' );
 ptk_test_ok( PTK_Newsletter_Data::timeline_states( array(), '2026-09-18' ) === array(), 'no rows, no states' );
 
+// An event over several days (calendar import) is this week, not past, until its last day is over.
+ptk_test_ok( PTK_Newsletter_Data::relabel_for_date( '2026-11-16', '2026-11-17', '2026-11-18' ) === 'this-week', 'several days: running, not past' );
+ptk_test_ok( PTK_Newsletter_Data::relabel_for_date( '2026-11-16', '2026-11-18', '2026-11-18' ) === 'this-week', 'several days: the last day is not past' );
+ptk_test_ok( PTK_Newsletter_Data::relabel_for_date( '2026-11-16', '2026-11-19', '2026-11-18' ) === 'past', 'several days: past the day after' );
+ptk_test_ok( PTK_Newsletter_Data::relabel_for_date( '2026-11-16', '2026-11-17', '' ) === 'past', 'no last day: past as before' );
+ptk_test_ok( PTK_Newsletter_Data::relabel_for_date( '2026-11-16', '2026-11-17', 'nope' ) === 'past', 'garbage last day is ignored' );
+ptk_test_ok( PTK_Newsletter_Data::relabel_for_date( '2026-11-23', '2026-11-17', '2026-11-25' ) === 'next-week', 'several days, not started: by its first day' );
+
 ptk_test_done();

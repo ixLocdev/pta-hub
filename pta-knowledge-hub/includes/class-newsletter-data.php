@@ -266,6 +266,9 @@ class PTK_Newsletter_Data {
                         'date'        => self::sanitize_date( isset( $row['date'] ) ? $row['date'] : '' ),
                         'title'       => sanitize_text_field( self::str_field( isset( $row['title'] ) ? $row['title'] : '' ) ),
                         'desc'        => wp_kses_post( self::str_field( isset( $row['desc'] ) ? $row['desc'] : '' ) ),
+                        // Last day of an event over several days (set by the
+                        // calendar import). Kept only when it is after 'date'.
+                        'end'         => self::sanitize_event_end( isset( $row['date'] ) ? $row['date'] : '', isset( $row['end'] ) ? $row['end'] : '' ),
                         // Round 5: which post (if any) "Bring in your recent
                         // posts" pulled this row from, so re-opening the
                         // panel can mark it "Already added" even after a
@@ -393,6 +396,19 @@ class PTK_Newsletter_Data {
     protected static function sanitize_date( $date ) {
         $date = sanitize_text_field( self::str_field( $date ) );
         return preg_match( self::DATE_PATTERN, $date ) ? $date : '';
+    }
+
+    /**
+     * An event's last day: a valid date after its first day, else ''.
+     *
+     * @param mixed $date First day.
+     * @param mixed $end  Last day.
+     * @return string
+     */
+    protected static function sanitize_event_end( $date, $end ) {
+        $date = self::sanitize_date( $date );
+        $end  = self::sanitize_date( $end );
+        return ( '' !== $date && '' !== $end && $end > $date ) ? $end : '';
     }
 
     /**
@@ -590,14 +606,21 @@ class PTK_Newsletter_Data {
      *
      * @param mixed $event Event date (expected 'YYYY-MM-DD').
      * @param mixed $today Reference "today" date (expected 'YYYY-MM-DD').
+     * @param mixed $end   Optional last day of an event over several days: it
+     *                     counts as this week, not past, until that day is over.
      * @return string One of 'past', 'this-week', 'next-week', 'upcoming'.
      */
-    public static function relabel_for_date( $event, $today ) {
+    public static function relabel_for_date( $event, $today, $end = '' ) {
         $event_dt = self::parse_date( $event );
         $today_dt = self::parse_date( $today );
 
         if ( ! $event_dt || ! $today_dt ) {
             return 'upcoming';
+        }
+
+        $end_dt = self::parse_date( $end );
+        if ( $end_dt && $event_dt < $today_dt && $end_dt >= $today_dt ) {
+            $event_dt = $today_dt;
         }
 
         // The "past" check runs BEFORE the week-window check on purpose: an

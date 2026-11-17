@@ -71,6 +71,15 @@ ok( ptkRowLook( wrappedRow, false ).tagBg === '#f7e3e4', 'wrapper color: tag bac
 ok( ptkRowLook( bareRow, false ).numeral === '#1a2f5c', 'no wrapper: normal row stays navy' );
 ok( ptkRowLook( bareRow, true ).numeral === '#6b6b6b', 'no wrapper: past row stays grey' );
 
+// An event over several days: the same cases as test-newsletter-dates.php.
+ok( ptkRelabelForDate( '2026-11-16', '2026-11-17', '2026-11-18' ) === 'this-week', 'several days: running, not past' );
+ok( ptkRelabelForDate( '2026-11-16', '2026-11-18', '2026-11-18' ) === 'this-week', 'several days: the last day is not past' );
+ok( ptkRelabelForDate( '2026-11-16', '2026-11-19', '2026-11-18' ) === 'past', 'several days: past the day after' );
+ok( ptkRelabelForDate( '2026-11-16', '2026-11-17', null ) === 'past', 'no last day: past as before' );
+ok( ptkRelabelForDate( '2026-11-16', '2026-11-17', 'nope' ) === 'past', 'garbage last day is ignored' );
+ok( ptkRelabelForDate( '2026-11-23', '2026-11-17', '2026-11-25' ) === 'next-week', 'several days, not started: by its first day' );
+ok( ptkIsPast( '2026-11-16', '2026-11-17', '2026-11-18' ) === false, 'several days: a running row does not fade' );
+
 if ( failed ) {
     console.log( 'FAILED' );
     process.exit( 1 );
