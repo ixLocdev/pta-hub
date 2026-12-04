@@ -8,7 +8,7 @@ if ( ! function_exists( 'wp_strip_all_tags' ) ) {
     function wp_strip_all_tags( $s ) { return strip_tags( (string) $s ); }
 }
 if ( ! function_exists( 'wp_kses_post' ) ) {
-    function wp_kses_post( $s ) { return strip_tags( (string) $s, '<a><strong><em><br><p>' ); }
+    function wp_kses_post( $s ) { return strip_tags( (string) $s, '<a><strong><em><br><p><ul><li>' ); }
 }
 if ( ! function_exists( 'esc_html' ) ) { function esc_html( $s ) { return htmlspecialchars( (string) $s, ENT_QUOTES ); } }
 if ( ! function_exists( 'esc_attr' ) ) { function esc_attr( $s ) { return htmlspecialchars( (string) $s, ENT_QUOTES ); } }

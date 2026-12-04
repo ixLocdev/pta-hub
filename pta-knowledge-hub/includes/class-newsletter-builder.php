@@ -2209,7 +2209,7 @@ class PTK_Newsletter_Builder {
                 <div class="ptk-nl-field-group">
                     <label for="ptk-nl-featured-body"><?php echo self::fl( 'featured', 'body', 'Story' ); ?></label>
                     <textarea id="ptk-nl-featured-body" data-field="body" rows="4" aria-describedby="ptk-nl-featured-body-hint"><?php echo esc_textarea( isset( $data['body'] ) ? $data['body'] : '' ); ?></textarea>
-                    <p class="description" id="ptk-nl-featured-body-hint">A paragraph or two in your own words.</p>
+                    <p class="description" id="ptk-nl-featured-body-hint">A paragraph or two. Leave a blank line between paragraphs, start a line with &#8220;- &#8221; for a bullet. Web and email addresses become links.</p>
                 </div>
                 <div class="ptk-nl-field-group ptk-nl-image-group" data-image-group>
                     <label><?php echo self::fl( 'featured', 'image', 'Image' ); ?></label>
@@ -2286,7 +2286,7 @@ class PTK_Newsletter_Builder {
                         <div class="ptk-nl-field-group">
                             <label><?php echo self::fl( 'story_cards', 'body', 'Story' ); ?></label>
                             <textarea data-field="body" rows="3"></textarea>
-                            <p class="description">A paragraph or two in your own words.</p>
+                            <p class="description">A paragraph or two. Leave a blank line between paragraphs, start a line with &#8220;- &#8221; for a bullet. Web and email addresses become links.</p>
                         </div>
                         <div class="ptk-nl-field-group ptk-nl-image-group" data-image-group>
                             <label><?php echo self::fl( 'story_cards', 'image', 'Image' ); ?></label>

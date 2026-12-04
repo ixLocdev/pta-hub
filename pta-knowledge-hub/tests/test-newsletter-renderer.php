@@ -476,4 +476,19 @@ $hh = PTK_Newsletter_Renderer::render( $btn_blocks, array_merge( $bo, array( 'th
 ptk_test_ok( 1 === preg_match( '#<a href="https://x\.test/b" style="display:inline-block;[^"]*border-radius:999px;[^"]*">Pre-order</a>#', $hh ), 'Hand-made: a story button is the round ink button' );
 ptk_test_ok( 1 === preg_match( '#<a href="https://x\.test/o" style="color:#', $hh ), 'Hand-made: an old story stays a text link' );
 
+// --- 4.39.1: story text typed as plain words. -----------------------------
+$fmt_blocks = array(
+    array( 'type' => 'featured', 'data' => array( 'headline' => 'Book fair', 'body' => "Come by the gym.\n\nYou can help:\n- set up\n- run a register\n\nEmail [the fair team](fair@school.org) or see https://x.test/fair." ) ),
+);
+$fo = array( 'issue' => 40, 'date' => '2026-12-03', 'today' => '2026-12-03', 'theme' => 'harbor-navy', 'logo_url' => '', 'school_name' => 'Northeast PTA' );
+foreach ( array( 'harbor-navy', 'hand-made' ) as $look ) {
+    $fh = PTK_Newsletter_Renderer::render( $fmt_blocks, array_merge( $fo, array( 'theme' => $look ) ) );
+    ptk_test_ok( 3 === substr_count( $fh, '<p style="margin:' ) && false !== strpos( $fh, '<li style="margin:0 0 4px;">run a register</li>' ), $look . ': story text keeps its paragraphs and bullets' );
+    ptk_test_ok( 1 === preg_match( '#<a href="mailto:fair@school\.org" style="color:[^"]*">the fair team</a>#', $fh ), $look . ': [words](email) is a styled link showing only the words' );
+    ptk_test_ok( 1 === preg_match( '#<a href="https://x\.test/fair" style="color:[^"]*">https://x\.test/fair</a>\.#', $fh ), $look . ': a bare web address is a styled link' );
+}
+PTK_Newsletter_Renderer::render( $fmt_blocks, $fo );
+$fs = PTK_Newsletter_Renderer::last_sections();
+ptk_test_ok( isset( $fs[0]['teaser'] ) && false !== strpos( $fs[0]['teaser'], 'Email the fair team or' ) && false === strpos( $fs[0]['teaser'], '](' ), 'teaser shows the link words, not the [words](link) marks' );
+
 ptk_test_done();

@@ -276,7 +276,7 @@ class PTK_Newsletter_Email {
      * @return string
      */
     private static function rich( $html, $on_navy = false ) {
-        $html   = wp_kses_post( $html );
+        $html   = wp_kses_post( PTK_Newsletter_Text::to_html( $html, false ) );
         $link   = $on_navy
             ? 'color:#ffffff;text-decoration:underline;'
             : 'color:' . self::$t['email']['navy'] . ';text-decoration:underline;';

@@ -1,5 +1,5 @@
 /**
- * "Get help from your AI" (4.39.0): the two pure pieces.
+ * "Get help from your AI" (4.39.0; story formatting 4.39.1): the two pure pieces.
  *
  *   ptkNlAiPrompt(kind, text, today) -- the prompt the volunteer copies into
  *     their own ChatGPT / Claude / Grok. kind is 'email' or 'flyer'.
@@ -38,7 +38,7 @@ function ptkNlAiPrompt( kind, text, today ) {
         'Reply with exactly these lines and nothing else:',
         'LABEL: two or three words naming the kind of news (for example: Book fair)',
         'HEADLINE: one sentence that says the news, about 40 characters',
-        'STORY: one or two short paragraphs',
+        'STORY: one or two short paragraphs, starting on this line. Put a blank line between paragraphs. For a list, start each line with "- ". Write a link as [words](web or email address).',
         'BUTTON WORDS: what a button to find out more should say, or blank',
         'BUTTON LINK: the web address or email address for more, or blank',
         'DATE: the date of the event as YYYY-MM-DD, or blank',
@@ -81,6 +81,12 @@ function ptkNlAiParse( reply ) {
     }
 
     var keyRe = /^[\s>*#_-]*\**\s*(label|headline|story|button words|button link|date|event name)\s*\**\s*:\s*(.*)$/i;
+    // When the AI wrote the keys in capitals (as asked), a story line like
+    // "- Date: Friday at 3" is part of the story, not the DATE line.
+    var capsOnly = raw.split( '\n' ).some( function ( line ) {
+        var k = line.match( keyRe );
+        return k && k[ 1 ] === k[ 1 ].toUpperCase();
+    } );
     var parts = {};
     var current = null;
     raw.split( '\n' ).forEach( function ( line ) {
@@ -88,6 +94,9 @@ function ptkNlAiParse( reply ) {
             return; // code fences
         }
         var m = line.match( keyRe );
+        if ( m && capsOnly && m[ 1 ] !== m[ 1 ].toUpperCase() ) {
+            m = null;
+        }
         if ( m ) {
             current = PTK_NL_AI_KEYS[ m[ 1 ].toLowerCase() ];
             parts[ current ] = [ m[ 2 ] ];

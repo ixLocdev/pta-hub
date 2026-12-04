@@ -94,5 +94,24 @@ eq( ptkNlAiParse( loose ), {
 eq( ptkNlAiParse( '   ' ).ok, false, 'an empty answer is not ok' );
 eq( ptkNlAiParse( '   ' ).body, '', 'an empty answer fills nothing' );
 
+// ── 4.39.1: story formatting survives the trip ──
+ok( p1.includes( '[words](' ) && p1.includes( 'start each line with "- "' ), 'prompt asks for "- " bullets and [words](link) links' );
+const listy = [
+    'LABEL: Book fair',
+    'HEADLINE: The book fair is back',
+    'STORY: Here is what to know:',
+    '- Date: Thursday at 3',
+    '- Where: the gym',
+    '',
+    'Questions? Write to [the fair team](fair@school.org).',
+    'BUTTON WORDS: Sign up',
+    'BUTTON LINK: https://example.org/s',
+    'DATE: 2026-12-10',
+    'EVENT NAME: Book Fair'
+].join( '\n' );
+const ly = ptkNlAiParse( listy );
+eq( ly.body, 'Here is what to know:\n- Date: Thursday at 3\n- Where: the gym\n\nQuestions? Write to [the fair team](fair@school.org).', 'bullets, a "- Date:" story line and a [words](link) stay in the story' );
+eq( [ ly.date, ly.link_url ], [ '2026-12-10', 'https://example.org/s' ], 'the real DATE and BUTTON LINK lines still fill their boxes' );
+
 console.log( failed ? 'FAILED' : 'PASSED' );
 process.exit( failed ? 1 : 0 );

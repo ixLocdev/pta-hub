@@ -28,6 +28,7 @@ require_once __DIR__ . '/class-share-color.php';
 require_once __DIR__ . '/class-share-text.php';
 require_once __DIR__ . '/class-newsletter-theme.php';
 require_once __DIR__ . '/class-newsletter-handmade.php';
+require_once __DIR__ . '/class-newsletter-text.php';
 
 class PTK_Newsletter_Renderer {
 
@@ -314,7 +315,7 @@ class PTK_Newsletter_Renderer {
                 $dates[] = self::format_timeline_date( $r['date'] );
             }
             return PTK_Newsletter_Handmade::announcement(
-                self::$t, $when, $headline, $has_text ? self::rich( $text ) : '',
+                self::$t, $when, $headline, $has_text ? self::rich( $text, false, true ) : '',
                 $rows, $states, $btn_url, $btn_text, $dates
             );
         }
@@ -333,7 +334,7 @@ class PTK_Newsletter_Renderer {
 
         if ( $has_text ) {
             $t_margin = $has_after ? '0 0 28px' : '0';
-            $html .= '<div style="font-size:16px;line-height:1.65;color:' . esc_attr( self::$t['palette']['on_navy'] ) . ';margin:' . $t_margin . ';max-width:660px;">' . self::rich( $text, true ) . '</div>';
+            $html .= '<div style="font-size:16px;line-height:1.65;color:' . esc_attr( self::$t['palette']['on_navy'] ) . ';margin:' . $t_margin . ';max-width:660px;">' . self::rich( $text, true, true ) . '</div>';
         }
 
         if ( ! empty( $rows ) ) {
@@ -543,7 +544,7 @@ class PTK_Newsletter_Renderer {
         if ( self::hand() ) {
             return PTK_Newsletter_Handmade::featured(
                 self::$t, $anchor_id, $eyebrow, $headline,
-                '' !== trim( $body ) ? self::rich( $body ) : '', $image_html, $link_url, $link_text, $as_button
+                '' !== trim( $body ) ? self::rich( $body, false, true ) : '', $image_html, $link_url, $link_text, $as_button
             );
         }
 
@@ -620,7 +621,7 @@ class PTK_Newsletter_Renderer {
                     'anchor_id'  => $anchor_id,
                     'label'      => $eyebrow,
                     'heading'    => $heading,
-                    'body_html'  => '' !== trim( $body ) ? self::rich( $body ) : '',
+                    'body_html'  => '' !== trim( $body ) ? self::rich( $body, false, true ) : '',
                     'image_html' => self::maybe_image( $image_id, $card, $opts, $heading ),
                     'link_url'   => $link_url,
                     'link_text'  => $link_text,
@@ -689,7 +690,7 @@ class PTK_Newsletter_Renderer {
             foreach ( $valid as $n ) {
                 $hand_items[] = array(
                     'heading'   => $n['heading'],
-                    'body_html' => '' !== trim( $n['body'] ) ? self::rich( $n['body'] ) : '',
+                    'body_html' => '' !== trim( $n['body'] ) ? self::rich( $n['body'], false, true ) : '',
                     'link_url'  => $n['link_url'],
                     'link_text' => $n['link_text'],
                 );
@@ -713,7 +714,7 @@ class PTK_Newsletter_Renderer {
                 $html .= '<h3 style="font-family:' . self::$t['font_sans'] . ';font-size:17px;font-weight:700;line-height:1.35;color:' . esc_attr( self::$t['palette']['text'] ) . ';margin:0 0 4px;">' . esc_html( $n['heading'] ) . '</h3>';
             }
             if ( '' !== trim( $n['body'] ) ) {
-                $html .= '<div style="font-size:15px;line-height:1.6;color:' . esc_attr( self::$t['palette']['muted'] ) . ';">' . self::rich( $n['body'] ) . '</div>';
+                $html .= '<div style="font-size:15px;line-height:1.6;color:' . esc_attr( self::$t['palette']['muted'] ) . ';">' . self::rich( $n['body'], false, true ) . '</div>';
             }
             if ( '' !== trim( $n['link_url'] ) && '' !== trim( $n['link_text'] ) ) {
                 $html .= '<p style="margin:8px 0 0;"><a href="' . esc_url( $n['link_url'] ) . '" style="font-size:14px;font-weight:700;' . self::link_style() . '">' . esc_html( $n['link_text'] ) . '</a></p>';
@@ -846,7 +847,7 @@ class PTK_Newsletter_Renderer {
             $html .= '<h2 style="font-family:' . self::$t['font_sans'] . ';font-weight:800;font-size:clamp(24px,5vw,30px);line-height:1.05;letter-spacing:-0.02em;margin:0 0 12px;color:' . esc_attr( self::$t['palette']['text'] ) . ';">' . esc_html( $headline ) . '</h2>';
         }
         if ( '' !== trim( $body ) ) {
-            $html .= '<div style="font-size:16px;line-height:1.65;color:' . esc_attr( self::$t['palette']['muted'] ) . ';margin:0 0 20px;max-width:620px;">' . self::rich( $body ) . '</div>';
+            $html .= '<div style="font-size:16px;line-height:1.65;color:' . esc_attr( self::$t['palette']['muted'] ) . ';margin:0 0 20px;max-width:620px;">' . self::rich( $body, false, true ) . '</div>';
         }
         if ( '' !== $image_html ) {
             $html .= '<figure style="margin:28px 0 0;">' . $image_html . '</figure>';
@@ -883,9 +884,13 @@ class PTK_Newsletter_Renderer {
      * ink (white on navy), as #040 writes them. Only bare <a> and <strong>
      * tags are styled -- a tag that already carries attributes other than
      * href is left exactly as it is.
+     *
+     * Plain typing is turned into HTML first (PTK_Newsletter_Text): $blocks
+     * allows paragraphs and bullets, for text that sits in a <div>; without
+     * it, line breaks become <br> (text inside a <p>).
      */
-    private static function rich( $html, $on_navy = false ) {
-        $html   = wp_kses_post( $html );
+    private static function rich( $html, $on_navy = false, $blocks = false ) {
+        $html   = wp_kses_post( PTK_Newsletter_Text::to_html( $html, $blocks ) );
         $link   = $on_navy
             ? 'color:#ffffff;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;'
             : self::link_style();
@@ -968,7 +973,7 @@ class PTK_Newsletter_Renderer {
         if ( '' === trim( self::str( $headline ) ) ) {
             return;
         }
-        $plain = trim( html_entity_decode( wp_strip_all_tags( self::str( $teaser_source ) ), ENT_QUOTES, 'UTF-8' ) );
+        $plain = trim( html_entity_decode( wp_strip_all_tags( PTK_Newsletter_Text::to_plain( self::str( $teaser_source ) ) ), ENT_QUOTES, 'UTF-8' ) );
         $plain = preg_replace( '/\s+/', ' ', $plain );
         if ( function_exists( 'mb_strlen' ) && mb_strlen( $plain ) > 110 ) {
             $plain = rtrim( mb_substr( $plain, 0, 109 ) ) . '…';
