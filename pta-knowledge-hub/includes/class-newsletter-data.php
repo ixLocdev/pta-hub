@@ -90,12 +90,15 @@ class PTK_Newsletter_Data {
                     'image_zoom'    => 0,
                     'link_url'      => '',
                     'link_text'     => '',
+                    // New stories show their link as a button; a story saved
+                    // before link_style existed has no key and stays a text link.
+                    'link_style'    => 'button',
                 ),
             ),
             array(
                 'type' => self::TYPE_STORY_CARDS,
                 'data' => array(
-                    // Each card: eyebrow, heading, body, image_id, link_url, link_text.
+                    // Each card: eyebrow, heading, body, image_id, link_url, link_text, link_style.
                     'cards' => array(),
                 ),
             ),
@@ -273,7 +276,7 @@ class PTK_Newsletter_Data {
                         'source_post' => absint( isset( $row['source_post'] ) ? $row['source_post'] : 0 ),
                     );
                 }
-                return array( 'rows' => $clean_rows );
+                return array( 'rows' => self::sort_event_rows( $clean_rows ) );
 
             case self::TYPE_FEATURED:
                 return array_merge(
@@ -282,8 +285,9 @@ class PTK_Newsletter_Data {
                         'headline' => sanitize_text_field( self::str_field( isset( $data['headline'] ) ? $data['headline'] : '' ) ),
                         'body'     => wp_kses_post( self::str_field( isset( $data['body'] ) ? $data['body'] : '' ) ),
                         'image_id'  => absint( isset( $data['image_id'] ) ? $data['image_id'] : 0 ),
-                        'link_url'  => esc_url_raw( self::str_field( isset( $data['link_url'] ) ? $data['link_url'] : '' ) ),
+                        'link_url'  => self::sanitize_link_url( isset( $data['link_url'] ) ? $data['link_url'] : '' ),
                         'link_text' => sanitize_text_field( self::str_field( isset( $data['link_text'] ) ? $data['link_text'] : '' ) ),
+                        'link_style' => self::sanitize_link_style( $data ),
                     ),
                     self::sanitize_image_crop( $data )
                 );
@@ -301,8 +305,9 @@ class PTK_Newsletter_Data {
                             'heading'   => sanitize_text_field( self::str_field( isset( $card['heading'] ) ? $card['heading'] : '' ) ),
                             'body'      => wp_kses_post( self::str_field( isset( $card['body'] ) ? $card['body'] : '' ) ),
                             'image_id'  => absint( isset( $card['image_id'] ) ? $card['image_id'] : 0 ),
-                            'link_url'  => esc_url_raw( self::str_field( isset( $card['link_url'] ) ? $card['link_url'] : '' ) ),
+                            'link_url'  => self::sanitize_link_url( isset( $card['link_url'] ) ? $card['link_url'] : '' ),
                             'link_text' => sanitize_text_field( self::str_field( isset( $card['link_text'] ) ? $card['link_text'] : '' ) ),
+                            'link_style' => self::sanitize_link_style( $card ),
                             // Round 5: see the matching note on TYPE_EVENTS above.
                             'source_post' => absint( isset( $card['source_post'] ) ? $card['source_post'] : 0 ),
                         ),
@@ -382,6 +387,41 @@ class PTK_Newsletter_Data {
         }
         $url = esc_url_raw( $url );
         return preg_match( '#^(https?://|mailto:)#i', $url ) ? $url : '';
+    }
+
+    /**
+     * Coming up reads soonest first, however the dates were typed in: sort by
+     * date, keep rows with the same date in the order they were entered, and
+     * put rows with no date yet at the end (someone is still filling them in).
+     *
+     * @param array[] $rows Sanitized event rows.
+     * @return array[]
+     */
+    public static function sort_event_rows( array $rows ) {
+        $keyed = array();
+        foreach ( array_values( $rows ) as $i => $row ) {
+            $date    = isset( $row['date'] ) ? (string) $row['date'] : '';
+            $keyed[] = array( '' === $date ? '9999-99-99' : $date, $i, $row );
+        }
+        usort( $keyed, function ( $a, $b ) {
+            return $a[0] === $b[0] ? $a[1] - $b[1] : strcmp( $a[0], $b[0] );
+        } );
+        return array_map( function ( $k ) {
+            return $k[2];
+        }, $keyed );
+    }
+
+    /**
+     * How a story's link is drawn: 'button' or 'link' (a text link). Anything
+     * else -- including no key at all, which is every story saved before this
+     * choice existed -- is 'link', so an old issue never changes look on its own.
+     *
+     * @param array $data A story's raw data.
+     * @return string
+     */
+    public static function sanitize_link_style( $data ) {
+        $v = is_array( $data ) && isset( $data['link_style'] ) ? self::str_field( $data['link_style'] ) : '';
+        return 'button' === $v ? 'button' : 'link';
     }
 
     /**

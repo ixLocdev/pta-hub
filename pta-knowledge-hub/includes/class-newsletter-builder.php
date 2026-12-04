@@ -886,6 +886,16 @@ class PTK_Newsletter_Builder {
             true
         );
 
+        // 4.36.0: the closed-section summary, said the same way PHP says it
+        // (PTK_Builder_Copy::section_summary()), so it updates while typing.
+        wp_enqueue_script(
+            'ptk-newsletter-summary',
+            PTK_PLUGIN_URL . 'assets/js/newsletter-summary.js',
+            array(),
+            PTK_VERSION,
+            true
+        );
+
         // Round 6 (spec item 1): pure soft-length-counter helper, loaded
         // before newsletter-builder.js so its updateFieldCounter() can call
         // ptkNlCounterMessage()/ptkNlCounterLimitFor().
@@ -916,7 +926,7 @@ class PTK_Newsletter_Builder {
             // into it (initFocalPickers()). jquery-ui-sortable is no longer
             // needed (round 6: replaced by ptk-newsletter-reorder's
             // pointer-events drag, which also adds touch + keyboard support).
-            array( 'jquery', 'media-upload', 'ptk-focal-point-picker', 'ptk-newsletter-validate', 'ptk-newsletter-counter', 'ptk-newsletter-reorder' ),
+            array( 'jquery', 'media-upload', 'ptk-focal-point-picker', 'ptk-newsletter-validate', 'ptk-newsletter-summary', 'ptk-newsletter-counter', 'ptk-newsletter-reorder' ),
             PTK_VERSION,
             true
         );
@@ -2087,6 +2097,10 @@ class PTK_Newsletter_Builder {
                     <button type="button" class="button" data-remove-all-confirm-cancel>Cancel</button>
                 </div>
                 <p class="ptk-nl-removed-msg" data-events-removed-msg hidden></p>
+                <?php /* Says when a row just moved to keep the dates in order (sortEventRows()
+                        in newsletter-builder.js). In the page from the start so screen
+                        readers announce it; empty until there's something to say. */ ?>
+                <p class="ptk-nl-sort-msg" data-events-sort-msg role="status" aria-live="polite"></p>
                 <div class="ptk-nl-rows" data-rows data-rows-for="rows"></div>
                 <template data-row-template>
                     <!-- Row fields intentionally have no static ids: the later JS task assigns a unique id per cloned row and points each label's for at it. -->
@@ -2096,7 +2110,7 @@ class PTK_Newsletter_Builder {
                         <div class="ptk-nl-field-group">
                             <label><?php echo self::fl( 'events', 'date', 'Date' ); ?></label>
                             <input type="date" data-field="date">
-                            <p class="description">When it happens.</p>
+                            <p class="description">When it happens. Dates put themselves in order, soonest first.</p>
                         </div>
                         <div class="ptk-nl-field-group">
                             <label><?php echo self::fl( 'events', 'title', 'Title' ); ?></label>
@@ -2159,13 +2173,23 @@ class PTK_Newsletter_Builder {
                 </div>
                 <div class="ptk-nl-field-group">
                     <label for="ptk-nl-featured-link_url"><?php echo self::fl( 'featured', 'link_url', 'Link address' ); ?></label>
-                    <input type="url" id="ptk-nl-featured-link_url" data-field="link_url" data-validate="link" value="<?php echo esc_attr( isset( $data['link_url'] ) ? $data['link_url'] : '' ); ?>" aria-describedby="ptk-nl-featured-link_url-hint">
-                    <p class="description" id="ptk-nl-featured-link_url-hint">Optional. Where the link goes. For example: https://northeastpta.org/volunteer/</p>
+                    <?php /* type="text", not "url": an email address must be accepted (see the announcement's button link). */ ?>
+                    <input type="text" inputmode="url" id="ptk-nl-featured-link_url" data-field="link_url" data-validate="link-or-email" value="<?php echo esc_attr( isset( $data['link_url'] ) ? $data['link_url'] : '' ); ?>" aria-describedby="ptk-nl-featured-link_url-hint">
+                    <p class="description" id="ptk-nl-featured-link_url-hint">Optional. A web address (https://&#8230;) or an email address. For example: https://northeastpta.org/volunteer/</p>
+                </div>
+                <div class="ptk-nl-field-group ptk-nl-link-style-group">
+                    <span class="ptk-nl-field-label" id="ptk-nl-featured-link_style-label">Show it as</span>
+                    <input type="hidden" data-field="link_style" value="<?php echo esc_attr( PTK_Newsletter_Data::sanitize_link_style( $data ) ); ?>">
+                    <div class="ptk-nl-fit-toggle ptk-nl-link-style-toggle" role="group" aria-labelledby="ptk-nl-featured-link_style-label">
+                        <button type="button" class="ptk-nl-fit-btn ptk-nl-link-style-btn" data-link-style-value="button">Button</button>
+                        <button type="button" class="ptk-nl-fit-btn ptk-nl-link-style-btn" data-link-style-value="link">Text link</button>
+                    </div>
+                    <p class="description">A button is easier to spot. Pick text link for something smaller.</p>
                 </div>
                 <div class="ptk-nl-field-group">
                     <label for="ptk-nl-featured-link_text"><?php echo self::fl( 'featured', 'link_text', 'Link wording' ); ?></label>
                     <input type="text" id="ptk-nl-featured-link_text" data-field="link_text" value="<?php echo esc_attr( isset( $data['link_text'] ) ? $data['link_text'] : '' ); ?>" aria-describedby="ptk-nl-featured-link_text-hint">
-                    <p class="description" id="ptk-nl-featured-link_text-hint">What the link says. For example: Sign up for a shift</p>
+                    <p class="description" id="ptk-nl-featured-link_text-hint">For example: Sign up for a shift. For an email address you can leave this blank and we&#8217;ll show the address.</p>
                 </div>
                 <?php
                 break;
@@ -2215,13 +2239,23 @@ class PTK_Newsletter_Builder {
                         </div>
                         <div class="ptk-nl-field-group">
                             <label><?php echo self::fl( 'story_cards', 'link_url', 'Link address' ); ?></label>
-                            <input type="url" data-field="link_url" data-validate="link">
-                            <p class="description">Where the link goes. For example: https://northeastpta.org/volunteer/</p>
+                            <?php /* type="text", not "url": an email address must be accepted. */ ?>
+                            <input type="text" inputmode="url" data-field="link_url" data-validate="link-or-email">
+                            <p class="description">Optional. A web address (https://&#8230;) or an email address. For example: https://northeastpta.org/volunteer/</p>
+                        </div>
+                        <div class="ptk-nl-field-group ptk-nl-link-style-group">
+                            <span class="ptk-nl-field-label" data-link-style-label>Show it as</span>
+                            <input type="hidden" data-field="link_style" value="button">
+                            <div class="ptk-nl-fit-toggle ptk-nl-link-style-toggle" role="group" aria-label="Show it as">
+                                <button type="button" class="ptk-nl-fit-btn ptk-nl-link-style-btn" data-link-style-value="button">Button</button>
+                                <button type="button" class="ptk-nl-fit-btn ptk-nl-link-style-btn" data-link-style-value="link">Text link</button>
+                            </div>
+                            <p class="description">A button is easier to spot. Pick text link for something smaller.</p>
                         </div>
                         <div class="ptk-nl-field-group">
                             <label><?php echo self::fl( 'story_cards', 'link_text', 'Link wording' ); ?></label>
                             <input type="text" data-field="link_text">
-                            <p class="description">What the link says. For example: Sign up for a shift</p>
+                            <p class="description">For example: Sign up for a shift. For an email address you can leave this blank and we&#8217;ll show the address.</p>
                         </div>
                         <button type="button" class="button ptk-nl-remove-row">Remove</button>
                     </div>

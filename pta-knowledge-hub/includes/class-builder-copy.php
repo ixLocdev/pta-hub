@@ -90,7 +90,7 @@ class PTK_Builder_Copy {
                 'body'     => array( 'off' => 'Story', 'on' => 'Tell it in a paragraph or two' ),
                 'image'    => array( 'off' => 'Image', 'on' => 'Would a photo help?' ),
                 'link_url' => array( 'off' => 'Link address', 'on' => 'Where should families go for more?' ),
-                'link_text' => array( 'off' => 'Link wording', 'on' => 'What should the link say?' ),
+                'link_text' => array( 'off' => 'Link wording', 'on' => 'What should it say?' ),
             ),
             'story_cards'  => array(
                 'eyebrow'   => array( 'off' => 'Short label', 'on' => 'What kind of story is this?' ),
@@ -98,7 +98,7 @@ class PTK_Builder_Copy {
                 'body'      => array( 'off' => 'Story', 'on' => 'Tell it in a paragraph or two' ),
                 'image'     => array( 'off' => 'Image', 'on' => 'Would a photo help?' ),
                 'link_url'  => array( 'off' => 'Link address', 'on' => 'Where should families go for more?' ),
-                'link_text' => array( 'off' => 'Link wording', 'on' => 'What should the link say?' ),
+                'link_text' => array( 'off' => 'Link wording', 'on' => 'What should it say?' ),
             ),
             'quick_notes'  => array(
                 'body'      => array( 'off' => 'Text', 'on' => 'Anything else families should know?' ),
@@ -231,11 +231,16 @@ class PTK_Builder_Copy {
     }
 
     /**
-     * The one-line summary a closed section shows -- "3 dates added",
-     * "Ready — ASE registration opens Monday", "Nothing yet". Pure: takes
-     * exactly the block's sanitized 'data' array, no WordPress calls, no
-     * escaping (the caller escapes, same convention as the rest of this
-     * file's plain-text helpers).
+     * The one-line summary a closed section shows: what is actually in it,
+     * so a volunteer can tell sections apart without opening them --
+     * "Ann Kim Ha Visits Bradford! + 1 more", "5th grade events · 2 notes",
+     * "No stories yet". Pure: takes exactly the block's sanitized 'data'
+     * array, no WordPress calls, no escaping (the caller escapes).
+     *
+     * assets/js/newsletter-summary.js says the same thing in the browser
+     * (ptkNlSectionSummary), so the line updates as the volunteer types.
+     * Change one, change the other: tests/test-newsletter-summary.mjs and
+     * tests/test-builder-copy.php pin the same cases.
      *
      * @param string $type Block type slug (see foldable_types()).
      * @param array  $data Sanitized block data.
@@ -245,64 +250,118 @@ class PTK_Builder_Copy {
         switch ( $type ) {
 
             case 'announcement':
-                $headline = isset( $data['headline'] ) ? trim( (string) $data['headline'] ) : '';
-                $when     = isset( $data['when'] ) ? trim( (string) $data['when'] ) : '';
-                $text     = isset( $data['text'] ) ? trim( (string) $data['text'] ) : '';
-                $gist     = '' !== $headline ? $headline : ( '' !== $when ? $when : $text );
-                return '' !== $gist ? 'Ready — ' . self::shorten( $gist, 60 ) : 'Nothing yet';
-
-            case 'events':
-                $rows = isset( $data['rows'] ) && is_array( $data['rows'] ) ? count( $data['rows'] ) : 0;
-                if ( 0 === $rows ) {
-                    return 'Nothing yet';
-                }
-                return 1 === $rows ? '1 date added' : $rows . ' dates added';
+                $gist = self::first_gist( $data, array( 'headline', 'when', 'text' ) );
+                return '' !== $gist ? self::shorten( $gist, 70 ) : 'No announcement yet';
 
             case 'featured':
-                $headline = isset( $data['headline'] ) ? trim( (string) $data['headline'] ) : '';
-                $body     = isset( $data['body'] ) ? trim( (string) $data['body'] ) : '';
-                $gist     = '' !== $headline ? $headline : $body;
-                return '' !== $gist ? 'Ready — ' . self::shorten( $gist, 60 ) : 'Nothing yet';
+                $gist = self::first_gist( $data, array( 'headline', 'eyebrow', 'body' ) );
+                if ( '' !== $gist ) {
+                    return self::shorten( $gist, 70 );
+                }
+                return ! empty( $data['image_id'] ) ? 'A photo, no words yet' : 'No top story yet';
+
+            case 'events':
+                return self::list_summary( self::rows_of( $data, 'rows' ), array( 'title', 'desc' ), 'date', 'dates', 'No dates yet' );
 
             case 'story_cards':
-                $cards = isset( $data['cards'] ) && is_array( $data['cards'] ) ? count( $data['cards'] ) : 0;
-                if ( 0 === $cards ) {
-                    return 'Nothing yet';
-                }
-                return 1 === $cards ? '1 story added' : $cards . ' stories added';
+                return self::list_summary( self::rows_of( $data, 'cards' ), array( 'heading', 'eyebrow', 'body' ), 'story', 'stories', 'No stories yet' );
 
             case 'quick_notes':
-                $items = isset( $data['items'] ) && is_array( $data['items'] ) ? count( $data['items'] ) : 0;
-                if ( 0 === $items ) {
-                    return 'Nothing yet';
+                $label = self::gist( isset( $data['label'] ) ? $data['label'] : '' );
+                $items = self::rows_of( $data, 'items' );
+                if ( '' === $label ) {
+                    return self::list_summary( $items, array( 'heading', 'body' ), 'note', 'notes', 'No notes yet' );
                 }
-                return 1 === $items ? '1 note added' : $items . ' notes added';
+                $n = count( $items );
+                return self::shorten( $label, 40 ) . ' · ' . ( 0 === $n ? 'no notes yet' : ( 1 === $n ? '1 note' : $n . ' notes' ) );
 
             case 'footer':
-                $signoff = isset( $data['signoff'] ) ? trim( (string) $data['signoff'] ) : '';
+                $signoff = self::gist( isset( $data['signoff'] ) ? $data['signoff'] : '' );
                 if ( '' !== $signoff ) {
-                    return 'Signed off';
+                    return self::shorten( $signoff, 60 );
                 }
-                $links = isset( $data['links'] ) && is_array( $data['links'] ) ? count( $data['links'] ) : 0;
+                $links = count( self::rows_of( $data, 'links' ) );
                 if ( $links > 0 ) {
-                    return 1 === $links ? '1 link added' : $links . ' links added';
+                    return 1 === $links ? '1 link' : $links . ' links';
                 }
-                return 'Nothing yet';
+                return 'No sign-off yet';
         }
 
         return '';
     }
 
     /**
-     * Is this block's content empty, per the same rule section_summary()
-     * uses to say "Nothing yet"? Used to decide whether a step's first
-     * foldable section should default open.
+     * Is this block empty? Decides whether a step's first foldable section
+     * should default open.
      *
      * @param string $type Block type slug.
      * @param array  $data Sanitized block data.
      * @return bool
      */
     public static function section_is_empty( $type, array $data ) {
-        return 'Nothing yet' === self::section_summary( $type, $data );
+        switch ( $type ) {
+            case 'announcement':
+                return '' === self::first_gist( $data, array( 'headline', 'when', 'text' ) );
+            case 'featured':
+                return '' === self::first_gist( $data, array( 'headline', 'eyebrow', 'body' ) ) && empty( $data['image_id'] );
+            case 'events':
+                return 0 === count( self::rows_of( $data, 'rows' ) );
+            case 'story_cards':
+                return 0 === count( self::rows_of( $data, 'cards' ) );
+            case 'quick_notes':
+                return 0 === count( self::rows_of( $data, 'items' ) );
+            case 'footer':
+                return '' === self::gist( isset( $data['signoff'] ) ? $data['signoff'] : '' ) && 0 === count( self::rows_of( $data, 'links' ) );
+        }
+        return false;
+    }
+
+    /** Plain one-line text: tags stripped, whitespace collapsed. */
+    private static function gist( $text ) {
+        $text = is_scalar( $text ) ? (string) $text : '';
+        return trim( preg_replace( '/\s+/u', ' ', strip_tags( $text ) ) );
+    }
+
+    /** The first non-empty of $keys in $data, as a gist. */
+    private static function first_gist( $data, array $keys ) {
+        foreach ( $keys as $key ) {
+            $g = self::gist( is_array( $data ) && isset( $data[ $key ] ) ? $data[ $key ] : '' );
+            if ( '' !== $g ) {
+                return $g;
+            }
+        }
+        return '';
+    }
+
+    /** $data[$key] as a list, or an empty one. */
+    private static function rows_of( array $data, $key ) {
+        return isset( $data[ $key ] ) && is_array( $data[ $key ] ) ? array_values( $data[ $key ] ) : array();
+    }
+
+    /**
+     * "First title + 2 more", or "3 dates" when nothing has a name yet.
+     *
+     * @param array  $rows     The list.
+     * @param array  $keys     Fields that can name a row, best first.
+     * @param string $one      Noun for one ("date").
+     * @param string $many     Noun for several ("dates").
+     * @param string $empty    What an empty list says.
+     */
+    private static function list_summary( array $rows, array $keys, $one, $many, $empty ) {
+        $n = count( $rows );
+        if ( 0 === $n ) {
+            return $empty;
+        }
+        $first = '';
+        foreach ( $rows as $row ) {
+            $first = self::first_gist( $row, $keys );
+            if ( '' !== $first ) {
+                break;
+            }
+        }
+        if ( '' === $first ) {
+            return 1 === $n ? '1 ' . $one : $n . ' ' . $many;
+        }
+        return 1 === $n ? self::shorten( $first, 60 ) : self::shorten( $first, 48 ) . ' + ' . ( $n - 1 ) . ' more';
     }
 }

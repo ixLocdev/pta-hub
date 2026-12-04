@@ -264,7 +264,8 @@
     margin-bottom: 0;
 }
 
-.ptk-nl-field-group label {
+.ptk-nl-field-group label,
+.ptk-nl-field-group .ptk-nl-field-label {
     display: block;
     font-weight: 600;
     font-size: 13px;
@@ -1588,7 +1589,8 @@ body.ptk-hub-look .ptk-nl-step-count {
 }
 
 /* Fields */
-body.ptk-hub-look .ptk-nl-field-group label {
+body.ptk-hub-look .ptk-nl-field-group label,
+body.ptk-hub-look .ptk-nl-field-group .ptk-nl-field-label {
     color: var(--ptk-text);
     font-family: var(--ptk-font-sans);
 }
@@ -1710,4 +1712,38 @@ body.ptk-hub-look .ptk-nl-preview-toggle {
 .ptk-nl-look-line {
     margin: 12px 0;
     font-size: 13px;
+}
+
+/* "Show it as: Button / Text link" -- the photo toggle's segmented look,
+   sitting right under its label instead of under a photo. */
+.ptk-nl-link-style-toggle { margin-top: 0; }
+
+/* "Moved to keep the dates in order" -- quiet, and takes no room when empty. */
+.ptk-nl-sort-msg { margin: 0 0 8px; font-size: 13px; color: #50575e; }
+.ptk-nl-sort-msg:empty { display: none; }
+
+/* Order list (4.36.0): the section's name, and under it what's in it. */
+.ptk-nl-arrange-name,
+.ptk-nl-arrange-gist { display: block; }
+.ptk-nl-arrange-gist {
+    margin-top: 2px;
+    font-size: 13px;
+    font-weight: 400;
+    color: #50575e;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.ptk-nl-arrange-gist:empty { display: none; }
+
+/* Closed sections (4.36.0): the summary line sits beside the open/close
+   arrow in plain sans, instead of a lone arrow with a big serif line under it. */
+body.ptk-hub-look .ptk-nl-block .ptk-fold-summary {
+    font: 600 15px/1.4 var(--ptk-font-sans);
+}
+body.ptk-hub-look .ptk-nl-block .ptk-fold-summary-meta {
+    display: inline;
+    margin: 0 0 0 6px;
+    font-size: 15px;
+    color: var(--ptk-text);
 }

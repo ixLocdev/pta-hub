@@ -99,6 +99,10 @@
         bindArrangeKeyboard();
         bindPreviewTriggers();
 
+        // An issue saved before dates sorted themselves may be out of order:
+        // put it right quietly (no motion -- nothing "moved" from where the
+        // volunteer is looking).
+        sortEventRows(false);
         renderArrangeList();
         serialize();
 
@@ -127,6 +131,8 @@
         // exactly what made the first Publish click silently fail -- see
         // bindValidation()'s docblock.
         safeBoot(bindValidation);
+        safeBoot(bindLinkStyle);
+        safeBoot(bindEventSort);
         // Added in 4.2.0, fenced off the same way.
         safeBoot(openFilledDisclosures);
         // Added in 4.4.0 (round 3): an existing "crop" photo shows its
@@ -1480,6 +1486,15 @@
             });
         }
 
+        // A story saved before "Show it as" existed has no link_style: it was
+        // a text link, so it stays one. Only a brand-new blank story (values
+        // null) keeps the template's default, Button.
+        var $linkStyle = $row.find('[data-field="link_style"]').first();
+        if ($linkStyle.length && values && !Object.prototype.hasOwnProperty.call(values, 'link_style')) {
+            $linkStyle.val('link');
+        }
+        syncLinkStyleButtons($row);
+
         $rowsContainer.append($row);
 
         // Image-add/remove buttons and the Remove-row button inside the
@@ -1658,7 +1673,7 @@
             $('<button type="button" class="ptk-nl-arrange-handle">&#9776;</button>')
                 .attr('aria-label', 'Move ' + label)
         );
-        $row.append($('<span class="ptk-nl-arrange-label"></span>').text(label));
+        $row.append(arrangeLabel($section, label));
 
         var $actions = $('<span class="ptk-nl-arrange-actions"></span>');
 
@@ -1676,6 +1691,19 @@
         return $row;
     }
 
+    /**
+     * A row's words: the section's name, and under it what's in it --
+     * "Top story" / "STEAM Night is Nov 18" -- so two sections are never
+     * just two generic names to tell apart. The second line is kept current
+     * by updateSectionSummary() as the volunteer edits.
+     */
+    function arrangeLabel($section, label) {
+        var $label = $('<span class="ptk-nl-arrange-label"></span>');
+        $label.append($('<span class="ptk-nl-arrange-name"></span>').text(label));
+        $label.append($('<span class="ptk-nl-arrange-gist"></span>').text($section.attr('data-summary') || ''));
+        return $label;
+    }
+
     /** One row of the "Not included" list: a section's name and a way back. */
     function buildExcludedRow($section) {
         var label = sectionLabel($section);
@@ -1683,7 +1711,7 @@
         var $row = $('<li class="ptk-nl-excluded-row"></li>')
             .attr('data-type', $section.attr('data-type'));
 
-        $row.append($('<span class="ptk-nl-arrange-label"></span>').text(label));
+        $row.append(arrangeLabel($section, label));
         $row.append(
             $('<button type="button" class="button button-small ptk-nl-arr-addback">Add back</button>')
                 .attr('aria-label', 'Add back ' + label)
@@ -2038,7 +2066,7 @@
         var $row = $handle.closest('.ptk-nl-arrange-row');
         var $list = $row.closest('[data-arrange]');
         var type = $row.attr('data-type');
-        var label = $row.find('.ptk-nl-arrange-label').text();
+        var label = $row.find('.ptk-nl-arrange-name').text();
 
         var $rows = $list.children('.ptk-nl-arrange-row');
         var types = $rows.map(function () { return $(this).attr('data-type'); }).get();
@@ -2160,6 +2188,148 @@
             // just used to confirm the choice, rather than losing focus
             // when the picker surface updates.
             $btn.trigger('focus');
+        });
+    }
+
+    /* ──────────────────────────────────────────
+     * Coming up: dates keep themselves in order
+     *
+     * Sorted when the volunteer LEAVES a date box, never while typing in it:
+     * a date input reports a new value on every digit of the year, and a row
+     * that jumped away mid-keystroke would be maddening. Picking from the
+     * date picker and then moving on to the title is the natural moment.
+     * The server sorts the same way on save (PTK_Newsletter_Data::
+     * sort_event_rows()), so the order holds even if this script never runs.
+     * ────────────────────────────────────────── */
+
+    /** The date that orders a row: its value, or a far-future key for "no date yet". */
+    function eventSortKey($row) {
+        var v = $row.find('[data-field="date"]').first().val() || '';
+        return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '9999-99-99';
+    }
+
+    /**
+     * Put Coming up's rows in date order (stable; undated rows last).
+     *
+     * @param {boolean} animate Slide moved rows to their new places.
+     * @return {boolean} Whether anything moved.
+     */
+    function sortEventRows(animate) {
+        var $container = $('#ptk-nl-blocks > .ptk-nl-block[data-type="events"] [data-rows-for="rows"]').first();
+        if (!$container.length) {
+            return false;
+        }
+        var rows = $container.children('[data-row]').get();
+        if (rows.length < 2) {
+            return false;
+        }
+        var sorted = rows.map(function (el, i) {
+            return { el: el, i: i, key: eventSortKey($(el)) };
+        }).sort(function (a, b) {
+            if (a.key === b.key) {
+                return a.i - b.i;
+            }
+            return a.key < b.key ? -1 : 1;
+        }).map(function (x) {
+            return x.el;
+        });
+        var changed = sorted.some(function (el, i) {
+            return el !== rows[i];
+        });
+        if (!changed) {
+            return false;
+        }
+
+        // FLIP: remember where every row was, move them, then start each one
+        // back at its old spot and let it glide to the new one. Moving a node
+        // can drop focus from a field inside it, so put focus back after.
+        var active = document.activeElement;
+        var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        var before = animate && !reduce ? rows.map(function (el) { return el.getBoundingClientRect().top; }) : null;
+
+        sorted.forEach(function (el) {
+            $container[0].appendChild(el);
+        });
+
+        if (active && active !== document.body && document.activeElement !== active && document.contains(active)) {
+            active.focus({ preventScroll: true });
+        }
+
+        if (before) {
+            rows.forEach(function (el, i) {
+                var dy = before[i] - el.getBoundingClientRect().top;
+                if (Math.abs(dy) < 1 || typeof el.animate !== 'function') {
+                    return;
+                }
+                el.animate(
+                    [{ transform: 'translateY(' + dy + 'px)' }, { transform: 'translateY(0)' }],
+                    { duration: 280, easing: 'cubic-bezier(0.215, 0.61, 0.355, 1)' }
+                );
+            });
+        }
+        return true;
+    }
+
+    /** Say, briefly and politely, that a row moved -- so it never just vanishes from under the cursor. */
+    function announceEventSort() {
+        var $msg = $('[data-events-sort-msg]').first();
+        if (!$msg.length) {
+            return;
+        }
+        $msg.text('Moved to keep the dates in order, soonest first.');
+        clearTimeout(announceEventSort.timer);
+        announceEventSort.timer = setTimeout(function () {
+            $msg.text('');
+        }, 4000);
+    }
+
+    function bindEventSort() {
+        $(document).on('focusout', '#ptk-nl-blocks > .ptk-nl-block[data-type="events"] [data-rows-for="rows"] [data-field="date"]', function () {
+            // Next tick: let focus land on whatever the volunteer moved to
+            // first, so sortEventRows() can keep it there.
+            setTimeout(function () {
+                if (sortEventRows(true)) {
+                    serializeAndPreview();
+                    announceEventSort();
+                }
+            }, 0);
+        });
+    }
+
+    /**
+     * "Show it as: Button / Text link" on the top story and every story.
+     * Flips the hidden link_style field and dispatches 'change', so the
+     * ordinary #ptk-nl-blocks [data-field] listener serializes and refreshes
+     * the preview -- nothing else needs to know about this control.
+     */
+    function bindLinkStyle() {
+        $(document).on('click', '.ptk-nl-link-style-btn', function (e) {
+            e.preventDefault();
+            var $btn = $(this);
+            var $group = $btn.closest('.ptk-nl-link-style-group');
+            var value = 'link' === $btn.attr('data-link-style-value') ? 'link' : 'button';
+            var $field = $group.find('[data-field="link_style"]').first();
+            if (!$field.length || $field.val() === value) {
+                return;
+            }
+            $field.val(value);
+            syncLinkStyleButtons($group);
+            $field[0].dispatchEvent(new Event('change', { bubbles: true }));
+            $btn.trigger('focus');
+        });
+        syncLinkStyleButtons($('#ptk-nl-blocks'));
+    }
+
+    /** Mark the pressed half of every Button / Text link toggle inside $scope. */
+    function syncLinkStyleButtons($scope) {
+        $scope.find('.ptk-nl-link-style-group').each(function () {
+            var $group = $(this);
+            var current = 'link' === $group.find('[data-field="link_style"]').first().val() ? 'link' : 'button';
+            $group.find('.ptk-nl-link-style-btn').each(function () {
+                var $b = $(this);
+                var active = $b.attr('data-link-style-value') === current;
+                $b.toggleClass('is-active', active).attr('aria-pressed', active ? 'true' : 'false');
+            });
         });
     }
 
@@ -2429,6 +2599,31 @@
     }
 
     /**
+     * Keep a section's closed-row line (and its row in step 4's order list)
+     * saying what is actually in it right now. PHP prints the same words on
+     * load (PTK_Builder_Copy::section_summary()); this keeps them current.
+     * A missing summary script must never break serialize(), so it's guarded.
+     */
+    function updateSectionSummary($section, data) {
+        if (typeof window.ptkNlSectionSummary !== 'function') {
+            return;
+        }
+        var text = window.ptkNlSectionSummary($section.attr('data-type'), data);
+        if (!text) {
+            return;
+        }
+        $section.attr('data-summary', text);
+        var $meta = $section.find('.ptk-fold-summary-meta').first();
+        if ($meta.length && $meta.text() !== text) {
+            $meta.text(text);
+        }
+        var $arrangeGist = arrangeRowByType($section.attr('data-type')).find('.ptk-nl-arrange-gist');
+        if ($arrangeGist.length && $arrangeGist.text() !== text) {
+            $arrangeGist.text(text);
+        }
+    }
+
+    /**
      * Walk #ptk-nl-blocks in DOM order and build the blocks array the PHP
      * save handler expects: [{ type, data }, ...], where `data` holds the
      * single-instance fields plus one array per repeatable collection
@@ -2483,6 +2678,8 @@
                 type: $section.attr('data-type'),
                 data: data
             });
+
+            updateSectionSummary($section, data);
         });
 
         var $hidden = $('#ptk-nl-blocks-json');
@@ -2797,6 +2994,7 @@
         // and re-rendering also refreshes "Already added" for the rows just
         // added.
         calState.lastAdded = { count: addedRows.length, rows: addedRows };
+        sortEventRows(true);
         serializeAndPreview();
         updateEventsActionState();
         renderCalendarPanel($panel);
@@ -3118,6 +3316,7 @@
                 image_id: suggestion.image_id || 0,
                 link_url: suggestion.link_url || '',
                 link_text: suggestion.link_text || 'Read more',
+                link_style: 'button',
                 source_post: suggestion.source_post || 0
             });
             if ($row) {
@@ -3258,6 +3457,7 @@
                 });
             });
 
+            sortEventRows(true);
             if (!addedRows.length) {
                 return;
             }

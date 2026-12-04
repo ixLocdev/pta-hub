@@ -457,4 +457,23 @@ ptk_test_ok( false !== strpos( $red_html, 'data-ptk-numeral="#b3262e"' ), 'the w
 $navy_html = PTK_Newsletter_Renderer::render( $blocks, array( 'issue' => 39, 'date' => '2026-06-22', 'today' => '2026-06-22', 'theme' => 'harbor-navy', 'logo_url' => '', 'school_name' => 'Northeast PTA' ) );
 ptk_test_ok( false === strpos( $navy_html, 'data-ptk-numeral' ), 'navy Editorial carries no new attributes (byte-identical)' );
 
+// --- Story links as buttons (4.36.0) -----------------------------------------
+$btn_blocks = array(
+    array( 'type' => 'header', 'data' => array( 'school_name' => 'Northeast PTA' ) ),
+    array( 'type' => 'featured', 'data' => array( 'headline' => 'STEAM Night', 'link_url' => 'mailto:mflood@montclair.k12.nj.us', 'link_text' => '', 'link_style' => 'button' ) ),
+    array( 'type' => 'story_cards', 'data' => array( 'cards' => array(
+        array( 'heading' => 'Book fair', 'link_url' => 'https://x.test/b', 'link_text' => 'Pre-order', 'link_style' => 'button' ),
+        array( 'heading' => 'Old story', 'link_url' => 'https://x.test/o', 'link_text' => 'Read more' ),
+    ) ) ),
+    array( 'type' => 'footer', 'data' => array( 'signoff' => 'Thanks', 'links' => array() ) ),
+);
+$bo = array( 'issue' => 50, 'date' => '2026-12-03', 'today' => '2026-12-03', 'theme' => 'harbor-navy', 'logo_url' => '', 'school_name' => 'Northeast PTA' );
+$bh = PTK_Newsletter_Renderer::render( $btn_blocks, $bo );
+ptk_test_ok( 1 === preg_match( '#<a href="mailto:mflood@montclair\.k12\.nj\.us" style="display:inline-block;background:\#1a2f5c;color:\#ffffff;[^"]*">mflood@montclair\.k12\.nj\.us</a>#', $bh ), 'Editorial: an email button with no words shows the address' );
+ptk_test_ok( 1 === preg_match( '#<a href="https://x\.test/b" style="display:inline-block;[^"]*">Pre-order</a>#', $bh ), 'Editorial: a story button' );
+ptk_test_ok( 1 === preg_match( '#<a href="https://x\.test/o" style="font-size:16px;font-weight:700;#', $bh ), 'Editorial: a story without link_style stays a text link' );
+$hh = PTK_Newsletter_Renderer::render( $btn_blocks, array_merge( $bo, array( 'theme' => 'hand-made', 'ink' => '#1a2f5c' ) ) );
+ptk_test_ok( 1 === preg_match( '#<a href="https://x\.test/b" style="display:inline-block;[^"]*border-radius:999px;[^"]*">Pre-order</a>#', $hh ), 'Hand-made: a story button is the round ink button' );
+ptk_test_ok( 1 === preg_match( '#<a href="https://x\.test/o" style="color:#', $hh ), 'Hand-made: an old story stays a text link' );
+
 ptk_test_done();

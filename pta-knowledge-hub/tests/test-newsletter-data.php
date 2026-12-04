@@ -258,4 +258,32 @@ $defaults = $d::default_blocks();
 $default_featured = $defaults[ array_search( 'featured', array_column( $defaults, 'type' ), true ) ]['data'];
 ptk_test_ok( $default_featured['image_fit'] === 'whole' && $default_featured['image_zoom'] === 0, 'default_blocks() featured starts at Show whole, unzoomed' );
 
+// --- Story links: email addresses and "Show it as" (4.36.0) ----------------
+$sl = $d::sanitize_blocks( array(
+    array( 'type' => 'featured', 'data' => array( 'headline' => 'STEAM Night', 'link_url' => 'mflood@montclair.k12.nj.us', 'link_text' => '', 'link_style' => 'button' ) ),
+    array( 'type' => 'story_cards', 'data' => array( 'cards' => array(
+        array( 'heading' => 'A', 'link_url' => 'mailto:x@y.org', 'link_text' => 'Email', 'link_style' => 'link' ),
+        array( 'heading' => 'B', 'link_url' => 'https://x.test/b', 'link_text' => 'Go' ),
+        array( 'heading' => 'C', 'link_url' => 'javascript:alert(1)', 'link_text' => 'Go', 'link_style' => 'weird' ),
+    ) ) ),
+) );
+$slf = $sl[ array_search( 'featured', array_column( $sl, 'type' ), true ) ]['data'];
+$slc = $sl[ array_search( 'story_cards', array_column( $sl, 'type' ), true ) ]['data']['cards'];
+ptk_test_ok( 'mailto:mflood@montclair.k12.nj.us' === $slf['link_url'], 'top story: a bare email address becomes an email link' );
+ptk_test_ok( 'button' === $slf['link_style'], 'top story keeps Button' );
+ptk_test_ok( 'mailto:x@y.org' === $slc[0]['link_url'] && 'link' === $slc[0]['link_style'], 'story: mailto kept, Text link kept' );
+ptk_test_ok( 'link' === $slc[1]['link_style'], 'story saved before link_style existed stays a text link' );
+ptk_test_ok( '' === $slc[2]['link_url'] && 'link' === $slc[2]['link_style'], 'story: javascript: dropped, unknown style is a text link' );
+ptk_test_ok( 'button' === $default_featured['link_style'], 'a new top story starts as a button' );
+
+// --- Coming up sorts itself (4.36.0) -----------------------------------------
+$ev = $d::sanitize_blocks( array( array( 'type' => 'events', 'data' => array( 'rows' => array(
+    array( 'date' => '2026-12-08', 'title' => 'Author visit' ),
+    array( 'date' => '', 'title' => 'TBD' ),
+    array( 'date' => '2026-11-18', 'title' => 'STEAM Night' ),
+    array( 'date' => '2026-12-08', 'title' => 'Second same day' ),
+) ) ) ) );
+$evr = $ev[ array_search( 'events', array_column( $ev, 'type' ), true ) ]['data']['rows'];
+ptk_test_ok( array( 'STEAM Night', 'Author visit', 'Second same day', 'TBD' ) === array_column( $evr, 'title' ), 'Coming up: soonest first, same day keeps entry order, undated last' );
+
 ptk_test_done();

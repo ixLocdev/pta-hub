@@ -526,7 +526,8 @@ class PTK_Newsletter_Renderer {
         $body      = isset( $data['body'] ) ? self::str( $data['body'] ) : '';
         $image_id  = isset( $data['image_id'] ) ? (int) $data['image_id'] : 0;
         $link_url  = isset( $data['link_url'] ) ? self::str( $data['link_url'] ) : '';
-        $link_text = isset( $data['link_text'] ) ? self::str( $data['link_text'] ) : '';
+        $link_text = self::link_words( $link_url, isset( $data['link_text'] ) ? self::str( $data['link_text'] ) : '' );
+        $as_button = isset( $data['link_style'] ) && 'button' === $data['link_style'];
 
         $image_html = self::maybe_image( $image_id, $data, $opts, $headline );
 
@@ -542,12 +543,12 @@ class PTK_Newsletter_Renderer {
         if ( self::hand() ) {
             return PTK_Newsletter_Handmade::featured(
                 self::$t, $anchor_id, $eyebrow, $headline,
-                '' !== trim( $body ) ? self::rich( $body ) : '', $image_html, $link_url, $link_text
+                '' !== trim( $body ) ? self::rich( $body ) : '', $image_html, $link_url, $link_text, $as_button
             );
         }
 
         $html  = '<div id="' . esc_attr( $anchor_id ) . '" data-ptk-block="' . esc_attr( 'featured' ) . '" style="font-family:' . self::$t['font_sans'] . ';color:' . esc_attr( self::$t['palette']['text'] ) . ';background:' . esc_attr( self::$t['palette']['surface'] ) . ';padding:40px 20px 8px;box-sizing:border-box;">';
-        $html .= self::story_section( self::section_rule( $mark ), $headline, $body, $image_html, $link_url, $link_text );
+        $html .= self::story_section( self::section_rule( $mark ), $headline, $body, $image_html, $link_url, $link_text, $as_button );
         $html .= '</div>';
 
         return $html;
@@ -596,7 +597,8 @@ class PTK_Newsletter_Renderer {
             $body      = isset( $card['body'] ) ? self::str( $card['body'] ) : '';
             $image_id  = isset( $card['image_id'] ) ? (int) $card['image_id'] : 0;
             $link_url  = isset( $card['link_url'] ) ? self::str( $card['link_url'] ) : '';
-            $link_text = isset( $card['link_text'] ) ? self::str( $card['link_text'] ) : '';
+            $link_text = self::link_words( $link_url, isset( $card['link_text'] ) ? self::str( $card['link_text'] ) : '' );
+            $as_button = isset( $card['link_style'] ) && 'button' === $card['link_style'];
 
             if ( ! self::hand() ) {
                 $labeled = '' !== trim( $eyebrow );
@@ -622,13 +624,14 @@ class PTK_Newsletter_Renderer {
                     'image_html' => self::maybe_image( $image_id, $card, $opts, $heading ),
                     'link_url'   => $link_url,
                     'link_text'  => $link_text,
+                    'as_button'  => $as_button,
                 );
                 continue;
             }
 
             $padding = ( 0 === $i ) ? '40px 20px 8px' : '24px 20px 8px';
             $html   .= '<div id="' . esc_attr( $anchor_id ) . '" style="font-family:' . self::$t['font_sans'] . ';color:' . esc_attr( self::$t['palette']['text'] ) . ';background:' . esc_attr( self::$t['palette']['surface'] ) . ';padding:' . $padding . ';box-sizing:border-box;">';
-            $html   .= self::story_section( $rule, $heading, $body, self::maybe_image( $image_id, $card, $opts, $heading ), $link_url, $link_text );
+            $html   .= self::story_section( $rule, $heading, $body, self::maybe_image( $image_id, $card, $opts, $heading ), $link_url, $link_text, $as_button );
             $html   .= '</div>';
         }
 
@@ -836,7 +839,7 @@ class PTK_Newsletter_Renderer {
      * The body of a top story or a story: the opening rule (or hairline),
      * headline, story, photo below the text, and link.
      */
-    private static function story_section( $rule_html, $headline, $body, $image_html, $link_url, $link_text ) {
+    private static function story_section( $rule_html, $headline, $body, $image_html, $link_url, $link_text, $as_button = false ) {
         $html  = '<div style="max-width:840px;margin:0 auto;">';
         $html .= $rule_html;
         if ( '' !== trim( $headline ) ) {
@@ -849,10 +852,29 @@ class PTK_Newsletter_Renderer {
             $html .= '<figure style="margin:28px 0 0;">' . $image_html . '</figure>';
         }
         if ( '' !== trim( $link_url ) && '' !== trim( $link_text ) ) {
-            $html .= '<p style="margin:20px 0 0;"><a href="' . esc_url( $link_url ) . '" style="font-size:16px;font-weight:700;' . self::link_style() . '">' . esc_html( $link_text ) . '</a></p>';
+            if ( $as_button ) {
+                // Same shape as the announcement's button, inverted for a white
+                // section: the school's color with white words.
+                $html .= '<p style="margin:24px 0 0;"><a href="' . esc_url( $link_url ) . '" style="display:inline-block;background:' . esc_attr( self::$t['palette']['primary'] ) . ';color:#ffffff;font-size:15px;font-weight:700;letter-spacing:0.02em;padding:14px 24px;border-radius:8px;text-decoration:none;">' . esc_html( $link_text ) . '</a></p>';
+            } else {
+                $html .= '<p style="margin:20px 0 0;"><a href="' . esc_url( $link_url ) . '" style="font-size:16px;font-weight:700;' . self::link_style() . '">' . esc_html( $link_text ) . '</a></p>';
+            }
         }
         $html .= '</div>';
         return $html;
+    }
+
+    /**
+     * A story link's words. An email link with no words of its own shows the
+     * address itself, so "Where should families go for more?" can be just an
+     * email address. Anything else keeps the words it was given (a web link
+     * with no words still draws nothing, as before).
+     */
+    private static function link_words( $url, $text ) {
+        if ( '' === trim( $text ) && 0 === stripos( trim( $url ), 'mailto:' ) ) {
+            return rawurldecode( substr( trim( $url ), 7 ) );
+        }
+        return $text;
     }
 
     /**

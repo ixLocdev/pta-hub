@@ -227,7 +227,7 @@ class PTK_Newsletter_Handmade {
     }
 
     /** Top story: Polaroid photo, headline, body, link. */
-    public static function featured( $t, $anchor_id, $label, $headline, $body_html, $image_html, $link_url, $link_text ) {
+    public static function featured( $t, $anchor_id, $label, $headline, $body_html, $image_html, $link_url, $link_text, $as_button = false ) {
         $h = $t['hand'];
 
         $in = '';
@@ -247,7 +247,9 @@ class PTK_Newsletter_Handmade {
             $in .= '<div style="font-size:16px;line-height:1.6;color:#444444;max-width:620px;">' . $body_html . '</div>';
         }
         if ( self::has_link( $link_url, $link_text ) ) {
-            $in .= '<p style="margin:12px 0 0;">' . self::link( $t, $link_url, $link_text, 15 ) . '</p>';
+            $in .= $as_button
+                ? '<p style="margin:16px 0 0;">' . self::button( $t, $link_url, $link_text ) . '</p>'
+                : '<p style="margin:12px 0 0;">' . self::link( $t, $link_url, $link_text, 15 ) . '</p>';
         }
 
         return self::section( $t, $in, ' id="' . esc_attr( $anchor_id ) . '" data-ptk-block="featured"', '30px 20px' );
@@ -256,7 +258,7 @@ class PTK_Newsletter_Handmade {
     /**
      * More stories: a grid of small taped notes.
      *
-     * @param array $cards Each: anchor_id, label, heading, body_html, image_html, link_url, link_text.
+     * @param array $cards Each: anchor_id, label, heading, body_html, image_html, link_url, link_text, and optionally as_button.
      */
     public static function story_cards( $t, $cards ) {
         $h     = $t['hand'];
@@ -286,7 +288,9 @@ class PTK_Newsletter_Handmade {
                 $n .= '<div style="margin-top:10px;">' . $c['image_html'] . '</div>';
             }
             if ( self::has_link( $c['link_url'], $c['link_text'] ) ) {
-                $n .= '<div style="margin-top:8px;">' . self::link( $t, $c['link_url'], $c['link_text'], 14 ) . '</div>';
+                $n .= ! empty( $c['as_button'] )
+                    ? '<div style="margin-top:12px;">' . self::button( $t, $c['link_url'], $c['link_text'] ) . '</div>'
+                    : '<div style="margin-top:8px;">' . self::link( $t, $c['link_url'], $c['link_text'], 14 ) . '</div>';
             }
             $in .= self::note( $t, $n, $tilts[ $i % 3 ], '18px', ' id="' . esc_attr( $c['anchor_id'] ) . '"', $tapes[ $i % 3 ] );
         }
