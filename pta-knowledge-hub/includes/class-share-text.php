@@ -21,6 +21,17 @@ class PTK_Share_Text {
         }
         $s = (string) $html;
 
+        // 4.39.1 plain typing: [words](link) keeps its address the same way
+        // a typed <a> does, and **bold** is just the words.
+        $s = preg_replace_callback(
+            '/\[([^\]\n]+)\]\(\s*([^)\s]+)\s*\)/u',
+            function ( $m ) {
+                return trim( $m[1] ) . ' (' . preg_replace( '/^mailto:/i', '', trim( $m[2] ) ) . ')';
+            },
+            $s
+        );
+        $s = preg_replace( '/\*\*(?=\S)(.+?)(?<=\S)\*\*/u', '$1', $s );
+
         // Keep a link's destination -- captions have no markup to carry it.
         $s = preg_replace_callback(
             '#<a\b[^>]*href=["\']([^"\']+)["\'][^>]*>(.*?)</a>#is',

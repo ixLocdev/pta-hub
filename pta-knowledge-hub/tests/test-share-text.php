@@ -240,4 +240,8 @@ $cap = PTK_Share_Text::generate( array(
 ptk_test_ok( substr_count( $cap['facebook'], 'Card number' ) === 5 && substr_count( $cap['facebook'], 'Note number' ) === 3, 'also-lines cap at 8, cards first' );
 ptk_test_ok( strpos( $cap['facebook'], 'Note number 4' ) === false, 'the ninth line is dropped' );
 
+// 4.39.1: plain-typed story formatting never shows its marks in a caption.
+ptk_test_ok( 'Write to the team (fair@school.org) and run a register' === PTK_Share_Text::html_to_text( 'Write to [the team](fair@school.org) and **run** a register' ), 'captions turn [words](link) into "words (link)" and drop ** marks' );
+ptk_test_ok( 'See the form (https://x.org/f).' === PTK_Share_Text::html_to_text( 'See [the form](https://x.org/f).' ), 'captions keep a [words](web link) address' );
+
 ptk_test_done();
