@@ -142,7 +142,8 @@ class PTK_Builder_Copy {
     public static function step_titles() {
         return array(
             4 => array( 'off' => 'Finish editing', 'on' => 'Put it in order' ),
-            5 => array( 'off' => 'Publish & share', 'on' => 'Send it out' ),
+            5 => array( 'off' => 'Check it', 'on' => 'Check it' ),
+            6 => array( 'off' => 'Publish & share', 'on' => 'Send it out' ),
         );
     }
 
@@ -175,6 +176,7 @@ class PTK_Builder_Copy {
     public static function notices() {
         return array(
             'saved'     => array( 'off' => 'Draft saved.', 'on' => 'Saved. Nobody sees it yet.' ),
+            'linkready' => array( 'off' => 'Draft saved. Your preview link is ready.', 'on' => 'Saved. Your preview link is ready to copy.' ),
             'published' => array( 'off' => 'Newsletter published.', 'on' => "You're all set. Families can read it here." ),
             'updated'   => array( 'off' => 'Newsletter updated.', 'on' => 'Updated. Families see the new version now.' ),
         );

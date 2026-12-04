@@ -55,7 +55,11 @@
     // Round 3.1 (spec item 5): the old step 4 "Finish & publish" is now two
     // steps -- 4 "Finish editing" (order + the footer) and 5 "Publish &
     // share" (photo check, Save/Publish/Update, sharing).
-    var LAST_STEP = 5;
+    // 4.37.0: six steps -- 5 "Check it" (preview link) and 6 "Send it out".
+    // The numbers come from PHP (PTK_Newsletter_Builder::STEP_*) so the two
+    // sides can't disagree; the fallbacks match them.
+    var LAST_STEP = (typeof ptkNlData !== 'undefined' && ptkNlData && parseInt(ptkNlData.lastStep, 10)) || 6;
+    var ORDER_STEP = (typeof ptkNlData !== 'undefined' && ptkNlData && parseInt(ptkNlData.orderStep, 10)) || 4;
 
     // Live preview. The iframe is a REAL 840px-wide viewport — the width the
     // newsletter design is built for — so the design's clamp(..., Nvw, ...)
@@ -133,6 +137,7 @@
         safeBoot(bindValidation);
         safeBoot(bindLinkStyle);
         safeBoot(bindEventSort);
+        safeBoot(bindCollapsibleRows);
         // Added in 4.2.0, fenced off the same way.
         safeBoot(openFilledDisclosures);
         // Added in 4.4.0 (round 3): an existing "crop" photo shows its
@@ -167,6 +172,11 @@
      * @param {jQuery} $field
      */
     function openFoldFor($field) {
+        // 4.37.0: a field inside a collapsed date/story/note row opens that row too.
+        var $collapsedRow = $field.closest('.ptk-nl-row.is-collapsed');
+        if ($collapsedRow.length) {
+            expandRow($collapsedRow, false);
+        }
         var $fold = $field.closest('.ptk-fold');
         if ($fold.length && !$fold.prop('open')) {
             $fold.prop('open', true);
@@ -833,7 +843,7 @@
 
         // Arriving at the finish step: rebuild the arrange list so it shows
         // the order as it stands right now.
-        if (n === LAST_STEP) {
+        if (n === ORDER_STEP) {
             renderArrangeList();
         }
 
@@ -1433,10 +1443,136 @@
             if (!$rowsContainer.length) {
                 return;
             }
-            addRow($rowsContainer, null);
+            var $newRow = addRow($rowsContainer, null);
+            if ($newRow && $newRow.hasClass('ptk-nl-row--collapsible')) {
+                expandRow($newRow, true);
+            }
             serializeAndPreview();
             updateEventsActionState();
             updateStoriesActionState();
+        });
+    }
+
+    /* ──────────────────────────────────────────
+     * One-line rows (4.37.0, audit 2026-12-03)
+     *
+     * Every date, story and quick note used to be a tall, always-open form,
+     * so four dates meant a page of scrolling. Now each is one line --
+     * "Wed, Nov 18 · STEAM Night" -- that opens in place, one at a time per
+     * list. The fields are only wrapped and hidden, never removed:
+     * serialize() still reads every [data-field] in DOM order.
+     * ────────────────────────────────────────── */
+
+    var COLLAPSIBLE_ROWS = {
+        events: { key: 'rows', blank: 'New date' },
+        story_cards: { key: 'cards', blank: 'New story' },
+        quick_notes: { key: 'items', blank: 'New note' }
+    };
+
+    var SHORT_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    var SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+    /** "2026-11-18" -> "Wed, Nov 18" (or '' for anything else). */
+    function shortDate(ymd) {
+        var m = String(ymd || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+        if (!m) {
+            return '';
+        }
+        var d = new Date(parseInt(m[1], 10), parseInt(m[2], 10) - 1, parseInt(m[3], 10));
+        return SHORT_DAYS[d.getDay()] + ', ' + SHORT_MONTHS[d.getMonth()] + ' ' + d.getDate();
+    }
+
+    function rowConfigFor($rowsContainer) {
+        var type = $rowsContainer.closest('.ptk-nl-block').attr('data-type');
+        var cfg = COLLAPSIBLE_ROWS[type];
+        return cfg && cfg.key === $rowsContainer.attr('data-rows-for') ? { type: type, blank: cfg.blank } : null;
+    }
+
+    /** Wrap a fresh row's fields in a body under a one-line head button. */
+    function makeRowCollapsible($rowsContainer, $row) {
+        var cfg = rowConfigFor($rowsContainer);
+        if (!cfg) {
+            return;
+        }
+        uidCounter++;
+        var bodyId = 'ptk-nl-rowbody-' + uidCounter;
+        var $body = $('<div class="ptk-nl-row-body"></div>').attr('id', bodyId);
+        $body.append($row.children());
+        var $head = $('<button type="button" class="ptk-nl-row-head" aria-expanded="true"></button>')
+            .attr('aria-controls', bodyId)
+            .append('<span class="ptk-nl-row-head-text"></span>')
+            .append('<span class="ptk-nl-row-head-action" aria-hidden="true">Close</span>');
+        $row.addClass('ptk-nl-row--collapsible').attr('data-row-type', cfg.type).attr('data-row-blank', cfg.blank)
+            .append($head).append($body);
+    }
+
+    /** The row's one line, from what's typed in it. */
+    function refreshRowHead($row) {
+        if (!$row.hasClass('ptk-nl-row--collapsible')) {
+            return;
+        }
+        var type = $row.attr('data-row-type');
+        var val = function (f) {
+            return $.trim(String($row.find('[data-field="' + f + '"]').first().val() || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' '));
+        };
+        var text;
+        if ('events' === type) {
+            var when = shortDate(val('date'));
+            var title = val('title');
+            text = when && title ? when + ' \u00b7 ' + title : (title || when);
+        } else if ('story_cards' === type) {
+            text = val('heading') || val('eyebrow') || val('body');
+        } else {
+            text = val('heading') || val('body');
+        }
+        if (window.ptkNlShorten) {
+            text = window.ptkNlShorten(text, 70);
+        }
+        $row.find('> .ptk-nl-row-head .ptk-nl-row-head-text').text(text || $row.attr('data-row-blank'));
+    }
+
+    function collapseRow($row) {
+        $row.addClass('is-collapsed');
+        $row.find('> .ptk-nl-row-head').attr('aria-expanded', 'false')
+            .find('.ptk-nl-row-head-action').text('Edit');
+        $row.find('> .ptk-nl-row-body').prop('hidden', true);
+    }
+
+    /**
+     * Open one row and close the others in its list. With focusFirst, put
+     * the cursor in its first visible field (a row the volunteer just added).
+     */
+    function expandRow($row, focusFirst) {
+        $row.siblings('.ptk-nl-row--collapsible').not('.is-collapsed').each(function () {
+            collapseRow($(this));
+        });
+        $row.removeClass('is-collapsed');
+        $row.find('> .ptk-nl-row-head').attr('aria-expanded', 'true')
+            .find('.ptk-nl-row-head-action').text('Close');
+        $row.find('> .ptk-nl-row-body').prop('hidden', false);
+        if (focusFirst) {
+            var $first = $row.find('> .ptk-nl-row-body').find('input:not([type="hidden"]), textarea').first();
+            if ($first.length) {
+                $first.trigger('focus');
+                if ($first[0].scrollIntoView) {
+                    $first[0].scrollIntoView({ block: 'center' });
+                }
+            }
+        }
+    }
+
+    function bindCollapsibleRows() {
+        $(document).on('click', '.ptk-nl-row-head', function (e) {
+            e.preventDefault();
+            var $row = $(this).closest('.ptk-nl-row');
+            if ($row.hasClass('is-collapsed')) {
+                expandRow($row, false);
+            } else {
+                collapseRow($row);
+            }
+        });
+        $(document).on('input change', '.ptk-nl-row--collapsible [data-field]', function () {
+            refreshRowHead($(this).closest('.ptk-nl-row--collapsible'));
         });
     }
 
@@ -1475,6 +1611,7 @@
         var $row = $(frag.firstElementChild);
 
         assignRowIds($row);
+        makeRowCollapsible($rowsContainer, $row);
 
         if (values) {
             $row.find('[data-field]').each(function () {
@@ -1494,6 +1631,12 @@
             $linkStyle.val('link');
         }
         syncLinkStyleButtons($row);
+        refreshRowHead($row);
+        // Saved, imported and calendar rows arrive closed (a one-line list);
+        // a blank row the volunteer just asked for arrives open -- see bindAddRow().
+        if (values) {
+            collapseRow($row);
+        }
 
         $rowsContainer.append($row);
 

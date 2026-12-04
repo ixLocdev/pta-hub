@@ -189,7 +189,7 @@ class PTK_Welcome {
             $cards[] = array(
                 'icon'    => '📰',
                 'title'   => "Write this week's newsletter",
-                'desc'    => 'Five short steps, with a live preview as you go.' . ( $last_line ? ' Last issue: ' . $last_line : '' ),
+                'desc'    => 'Six short steps, with a live preview as you go.' . ( $last_line ? ' Last issue: ' . $last_line : '' ),
                 'button'  => 'Start the newsletter',
                 'url'     => PTK_Newsletter_Builder::url(),
                 'primary' => true,

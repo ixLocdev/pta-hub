@@ -1747,3 +1747,282 @@ body.ptk-hub-look .ptk-nl-block .ptk-fold-summary-meta {
     font-size: 15px;
     color: var(--ptk-text);
 }
+
+/* ════════════════════════════════════════════════════════════════════
+   4.37.0 -- one button system, one accent (audit 2026-12-03).
+   The Hub's one accent is teal (--ptk-primary, #356F8A; public Hub spec
+   2026-09-21). Before this, secondary buttons took WordPress's own admin
+   color scheme (indigo/blue outlines that out-shouted the teal Publish,
+   which then looked disabled), the active step was blue, toggles navy.
+   Now, inside the builder only, whatever admin scheme a volunteer picked:
+     primary   -- solid teal, white bold words. ONE per step.
+     secondary -- white, grey hairline, teal words.
+     link      -- teal underlined words, no box.
+   Specificity (0,3,1+) beats .wp-core-ui .button (0,2,0) and its :hover.
+   ════════════════════════════════════════════════════════════════════ */
+body.ptk-hub-look .ptk-nl-wizard .button {
+    min-height: 44px;
+    padding: 0 18px;
+    border: 1px solid #c9d3d8;
+    border-radius: var(--ptk-radius-field);
+    background: var(--ptk-surface);
+    color: var(--ptk-primary);
+    font-family: var(--ptk-font-sans);
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 42px;
+    box-shadow: none;
+    text-shadow: none;
+}
+body.ptk-hub-look .ptk-nl-wizard .button:hover {
+    background: var(--ptk-primary-soft);
+    border-color: var(--ptk-primary);
+    color: var(--ptk-primary);
+}
+body.ptk-hub-look .ptk-nl-wizard .button.button-primary {
+    background: var(--ptk-primary);
+    border-color: var(--ptk-primary);
+    color: #ffffff;
+    font-weight: 700;
+}
+body.ptk-hub-look .ptk-nl-wizard .button.button-primary:hover {
+    background: #2b5b71;
+    border-color: #2b5b71;
+    color: #ffffff;
+}
+body.ptk-hub-look .ptk-nl-wizard .button:focus-visible,
+body.ptk-hub-look .ptk-nl-wizard .button-link:focus-visible,
+body.ptk-hub-look .ptk-nl-step-link:focus-visible {
+    outline: 2px solid var(--ptk-primary);
+    outline-offset: 2px;
+    box-shadow: none;
+}
+body.ptk-hub-look .ptk-nl-wizard .button-small {
+    min-height: 36px;
+    line-height: 34px;
+    padding: 0 12px;
+    font-size: 14px;
+}
+body.ptk-hub-look .ptk-nl-wizard .button-link,
+body.ptk-hub-look .ptk-nl-wizard a:not(.button) {
+    color: var(--ptk-primary);
+}
+body.ptk-hub-look .ptk-nl-wizard .button-link {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+}
+body.ptk-hub-look .ptk-nl-wizard .button.button-link-delete {
+    color: #8a3b3b;
+}
+
+/* The step you're on: teal, matching everything else. */
+body.ptk-hub-look .ptk-nl-step-link[aria-current="step"],
+body.ptk-hub-look .ptk-nl-step-link.is-active {
+    background: var(--ptk-primary-soft);
+    border-color: #b9d3de;
+    color: var(--ptk-text);
+}
+body.ptk-hub-look .ptk-nl-step-link[aria-current="step"] .ptk-nl-step-num,
+body.ptk-hub-look .ptk-nl-step-link.is-active .ptk-nl-step-num {
+    background: var(--ptk-primary);
+}
+
+/* Segmented toggles and filter chips: the pressed one is teal too. */
+body.ptk-hub-look .ptk-nl-fit-btn.is-active,
+body.ptk-hub-look .ptk-nl-cal-chip.is-active,
+body.ptk-hub-look .ptk-nl-post-chip.is-active {
+    background: var(--ptk-primary);
+    border-color: var(--ptk-primary);
+    color: #ffffff;
+}
+body.ptk-hub-look .ptk-nl-fit-btn {
+    color: var(--ptk-text);
+}
+
+/* ── One footer on every step: Back left, Next right, always last ── */
+body.ptk-hub-look .ptk-nl-step-nav {
+    margin-top: 28px;
+    padding-top: 20px;
+    border-top: 1px solid var(--ptk-line);
+}
+
+/* ── Step 6: the publish card. The photo check is a plain checkbox row
+   inside it, right above the button it governs -- not a yellow warning. ── */
+body.ptk-hub-look .ptk-nl-finish {
+    background: var(--ptk-surface);
+    border: 1px solid var(--ptk-line);
+    border-radius: var(--ptk-radius-card);
+    padding: 20px 24px;
+}
+body.ptk-hub-look .ptk-nl-finish .ptk-nl-submit-row {
+    border: 0;
+    border-radius: 0;
+    padding: 0;
+    background: none;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    justify-content: flex-end;
+}
+body.ptk-hub-look .ptk-nl-pii-gate {
+    margin: 0 0 18px;
+    padding: 0 0 18px;
+    background: none;
+    border: 0;
+    border-bottom: 1px solid var(--ptk-line);
+    border-radius: 0;
+    color: var(--ptk-text);
+}
+body.ptk-hub-look .ptk-nl-pii-gate label {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--ptk-text);
+}
+body.ptk-hub-look .ptk-nl-pii-gate input[type="checkbox"] {
+    width: 20px;
+    height: 20px;
+    margin: 2px 0 0;
+    flex: none;
+}
+body.ptk-hub-look .ptk-nl-pii-error {
+    color: var(--ptk-error);
+    font-weight: 600;
+}
+
+/* ── Step 5: Check it ── */
+body.ptk-hub-look .ptk-nl-check-panel h3 {
+    margin-top: 0;
+}
+body.ptk-hub-look .ptk-nl-check-or,
+body.ptk-hub-look .ptk-nl-check-resave {
+    margin: 14px 0 0;
+    color: var(--ptk-text-dim);
+}
+
+/* ── 4.37.0 one-line rows (dates, stories, quick notes) ──
+   Each row is a full-border box. Closed, it is one 48px line:
+   "Wed, Nov 18 · STEAM Night" with "Edit" on the right. Open, the
+   fields sit under that line. Full border only, never a side rail. */
+.ptk-nl-rows:has(> .ptk-nl-row--collapsible) { gap: 8px; }
+.ptk-nl-row.ptk-nl-row--collapsible {
+    padding: 0;
+    background: #ffffff;
+    overflow: hidden;
+}
+.ptk-nl-row--collapsible:not(.is-collapsed) { background: #f9fafb; }
+.ptk-nl-row-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    min-height: 48px;
+    margin: 0;
+    padding: 10px 16px;
+    border: 0;
+    background: transparent;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    color: #1f2937;
+    text-align: left;
+    cursor: pointer;
+}
+.ptk-nl-row-head:hover { background: #f3f6f8; }
+.ptk-nl-row-head:focus-visible {
+    outline: 2px solid var(--ptk-primary, #356F8A);
+    outline-offset: -2px;
+}
+.ptk-nl-row-head-text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.ptk-nl-row-head-action {
+    flex: none;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--ptk-primary, #356F8A);
+}
+.ptk-nl-row--collapsible:not(.is-collapsed) > .ptk-nl-row-head {
+    border-bottom: 1px solid #e5e7eb;
+}
+.ptk-nl-row-body { padding: 16px; }
+.ptk-nl-row-body[hidden] { display: none; }
+
+/* ── 4.37.0 easier to read (audit findings 8 and 9) ──
+   Hints were 13px #6b7280 (about 4.2:1 on the grey page) and drag
+   handles #9ca3af (2.5:1). Now 14px #4b5563 (7.6:1) and #4b5563. */
+body.ptk-hub-look .ptk-nl-wizard .ptk-nl-field-group .description,
+body.ptk-hub-look .ptk-nl-wizard .ptk-nl-arrange-panel .description,
+body.ptk-hub-look .ptk-nl-wizard .ptk-nl-preview-panel .description {
+    font-size: 14px;
+    color: #4b5563;
+}
+body.ptk-hub-look .ptk-nl-wizard .ptk-nl-field-counter { color: #4b5563; }
+body.ptk-hub-look .ptk-nl-wizard .ptk-nl-arrange-handle { color: #4b5563; }
+body.ptk-hub-look .ptk-nl-wizard :is(input, textarea)::placeholder {
+    color: #8a939b;
+    opacity: 1;
+}
+
+/* At most two levels: the section card, then flat rows. The fold inside a
+   section card loses its own box; its summary is just the line you click. */
+body.ptk-hub-look .ptk-nl-block .ptk-fold {
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    padding: 0;
+}
+body.ptk-hub-look .ptk-nl-block .ptk-fold-summary {
+    padding: 10px 0;
+}
+
+/* iPhone Safari zooms in on any box under 16px when tapped. */
+@media (max-width: 782px) {
+    body.ptk-hub-look .ptk-nl-wizard :is(input[type="text"], input[type="url"], input[type="email"], input[type="date"], input:not([type]), select, textarea) {
+        font-size: 16px;
+    }
+}
+
+/* ── 4.37.0 phone stepper (audit finding 7) ──
+   The sideways-scrolling strip cut words off ("Storie") and hid steps 4-6.
+   Now: six 44px numbered circles that always fit. The step names stay in
+   the buttons for screen readers; the heading under them already reads
+   "Stories  Step 3 of 6". */
+@media (max-width: 782px) {
+    body.ptk-hub-look .ptk-nl-steps ul {
+        flex-wrap: nowrap;
+        overflow: visible;
+        justify-content: space-between;
+        gap: 4px;
+    }
+    body.ptk-hub-look .ptk-nl-steps li { flex: 0 0 auto; }
+    body.ptk-hub-look .ptk-nl-step-link {
+        width: 44px;
+        min-width: 44px;
+        height: 44px;
+        min-height: 44px;
+        padding: 0;
+        justify-content: center;
+        border-radius: 999px;
+    }
+    body.ptk-hub-look .ptk-nl-step-name {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+    }
+}

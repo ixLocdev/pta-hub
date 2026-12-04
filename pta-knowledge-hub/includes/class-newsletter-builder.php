@@ -45,6 +45,16 @@ class PTK_Newsletter_Builder {
 
     const PAGE_SLUG = 'ptk-newsletter-builder';
 
+    /**
+     * 4.37.0: the steps that aren't one block type's own. Six steps now:
+     * 4 put it in order (+ the footer), 5 check it (look it over, send a
+     * preview link), 6 send it out (photo check, Publish, share). Named
+     * here so nothing else hard-codes a number; the JS gets them too.
+     */
+    const STEP_ORDER   = 4;
+    const STEP_CHECK   = 5;
+    const STEP_PUBLISH = 6;
+
     /** Post meta: the day (Y-m-d) the photo check was confirmed on publish. */
     const META_PII_CONFIRMED = 'ptk_nl_pii_confirmed';
 
@@ -291,7 +301,10 @@ class PTK_Newsletter_Builder {
         $date        = preg_match( '/^\d{4}-\d{2}-\d{2}$/', $date_posted ) ? $date_posted : current_time( 'Y-m-d' );
 
         $status_req = sanitize_key( $_POST['ptk_nl_status'] );
-        if ( ! in_array( $status_req, array( 'draft', 'preview', 'publish' ), true ) ) {
+        // 'share_preview' (4.37.0, step 5 "Check it"): save as a draft, then
+        // make sure a preview link exists, so the link always shows what was
+        // just saved -- never an older version of the draft.
+        if ( ! in_array( $status_req, array( 'draft', 'preview', 'publish', 'share_preview' ), true ) ) {
             $status_req = 'draft';
         }
 
@@ -382,8 +395,16 @@ class PTK_Newsletter_Builder {
             exit;
         }
 
+        if ( 'share_preview' === $status_req && ! $was_published && class_exists( 'PTK_Public_Preview' ) ) {
+            if ( ! PTK_Public_Preview::active_preview_url( $post_id ) ) {
+                PTK_Public_Preview::create_token( $post_id );
+            }
+        }
+
         if ( $was_published ) {
             $msg = 'updated';
+        } elseif ( 'share_preview' === $status_req ) {
+            $msg = 'linkready';
         } else {
             $msg = $example_blocked ? 'example' : ( $forced_draft ? 'pii' : ( 'publish' === $post_status ? 'published' : 'saved' ) );
         }
@@ -646,6 +667,7 @@ class PTK_Newsletter_Builder {
         $msg     = sanitize_key( wp_unslash( $_GET['ptk_nl_msg'] ) );
         $notices = array(
             'saved'     => array( 'ok', 'Draft saved.' ),
+            'linkready' => array( 'ok', 'Draft saved. Your preview link is ready.' ),
             'published' => array( 'ok', 'Newsletter published.' ),
             'updated'   => array( 'ok', 'Newsletter updated.' ),
             // 'pii' has no message up here on purpose: it is shown next to the
@@ -698,7 +720,7 @@ class PTK_Newsletter_Builder {
      * @return string Pre-escaped markup, or ''.
      */
     private static function notice_stamp( $msg ) {
-        if ( 'saved' === $msg ) {
+        if ( 'saved' === $msg || 'linkready' === $msg ) {
             return ' ' . PTK_Hub_UI::stamp( 'NOT SENT YET', 'dim' );
         }
         if ( 'published' === $msg || 'updated' === $msg ) {
@@ -956,8 +978,12 @@ class PTK_Newsletter_Builder {
         // ptk_nl_step does the same for the no-JavaScript preview-link forms,
         // which reload the page.
         // wp_localize_script() stringifies this to "5" -- the JS parseInt()s it.
+        $nl_data['lastStep']  = self::STEP_PUBLISH;
+        $nl_data['orderStep'] = self::STEP_ORDER;
         if ( ! empty( $_GET['ptk_nl_msg'] ) ) {
-            $nl_data['startStep'] = count( self::steps() );
+            // A fresh preview link belongs to "Check it"; everything else
+            // (saved, published, the photo check) to "Send it out".
+            $nl_data['startStep'] = 'linkready' === sanitize_key( wp_unslash( $_GET['ptk_nl_msg'] ) ) ? self::STEP_CHECK : self::STEP_PUBLISH;
             // Publishing was refused for want of the photo check: put the
             // volunteer ON the checkbox, where the explanation is.
             if ( 'pii' === sanitize_key( wp_unslash( $_GET['ptk_nl_msg'] ) ) ) {
@@ -1218,8 +1244,12 @@ class PTK_Newsletter_Builder {
                 'blurb' => 'Put the sections in the order you want, and finish your sign-off.',
             ),
             5 => array(
-                'title' => PTK_Builder_Copy::step_title( PTK_Hub_Look::on(), 5, 'Publish & share' ),
-                'blurb' => 'Check the photos, send it out, then share it.',
+                'title' => PTK_Builder_Copy::step_title( PTK_Hub_Look::on(), 5, 'Check it' ),
+                'blurb' => 'Read it over in the preview. Want a second pair of eyes? Send someone a link before it goes out.',
+            ),
+            6 => array(
+                'title' => PTK_Builder_Copy::step_title( PTK_Hub_Look::on(), 6, 'Publish & share' ),
+                'blurb' => 'Publish it, then share it with families.',
             ),
         );
     }
@@ -1408,7 +1438,7 @@ class PTK_Newsletter_Builder {
                 </div>
             <?php endif; ?>
             <?php self::render_notice( $edit_id ); ?>
-            <p class="ptk-nl-intro">Five short steps. We&#8217;ve filled in what we can — you write the news.</p>
+            <p class="ptk-nl-intro">Six short steps. We&#8217;ve filled in what we can — you write the news.</p>
             <?php if ( ! $edit_id ) : $last_id = self::most_recent_newsletter_id(); if ( $last_id ) : $last_issue = get_post_meta( $last_id, 'ptk_nl_issue', true ); if ( $last_issue ) : ?>
                 <div class="ptk-nl-msg ptk-nl-msg-ok" role="status">
                     <p>We copied your footer and section names from No. <?php echo esc_html( PTK_Share_Text::issue_label( $last_issue ) ); ?>. Everything else — stories, events, the announcement, the greeting — starts blank.</p>
@@ -1488,7 +1518,7 @@ class PTK_Newsletter_Builder {
                                 section shown on step 4). No CSS ordering needed. It's a SIBLING of
                                 #ptk-nl-blocks, never a child — the flat-DOM rule governs that container's
                                 children, which stay exactly the seven sections. */ ?>
-                        <div class="ptk-nl-arrange-panel" data-step="<?php echo (int) ( $step_last - 1 ); ?>">
+                        <div class="ptk-nl-arrange-panel" data-step="<?php echo (int) self::STEP_ORDER; ?>">
                             <h3>Order of your newsletter</h3>
                             <?php /* Round 3.1 (spec item 5): drag and drop only -- the Move up/down
                                     buttons are gone. Each row's Edit button is the equal way to reach a
@@ -1519,8 +1549,6 @@ class PTK_Newsletter_Builder {
 
                             <p class="description">Once you save, a section you&#8217;ve left out won&#8217;t keep its text.</p>
 
-                            <p class="ptk-nl-arrange-next">Next: publish and share.</p>
-                            <button type="button" class="button button-primary" data-goto-step="<?php echo (int) $step_last; ?>">Next: Publish &amp; share</button>
                         </div>
 
                         <?php /* The six sections MUST stay direct children of #ptk-nl-blocks: serialize() reads
@@ -1573,26 +1601,25 @@ class PTK_Newsletter_Builder {
                                     <button type="submit" name="ptk_nl_status" value="publish" class="button button-primary">Update</button>
                                     <a class="button button-secondary" href="<?php echo esc_url( get_permalink( $edit_id ) ); ?>" target="_blank" rel="noopener">View newsletter</a>
                                 <?php else : ?>
+                                    <?php /* 4.37.0: Preview moved to step 5 ("Check it"). Here: the quiet
+                                            Save draft, then the one main button, last. */ ?>
                                     <button type="submit" name="ptk_nl_status" value="draft" class="button button-secondary">Save draft</button>
-                                    <button type="submit" name="ptk_nl_status" value="preview" class="button button-secondary">Preview</button>
                                     <button type="submit" name="ptk_nl_status" value="publish" class="button button-primary">Publish</button>
                                 <?php endif; ?>
                             </div>
                         </div>
 
-                        <?php /* No data-step: the JS shows/hides these per step. */ ?>
-                        <div class="ptk-nl-step-nav">
-                            <button type="button" class="button ptk-nl-step-back" data-step-nav="prev">Back</button>
-                            <button type="button" class="button button-primary ptk-nl-step-next" data-step-nav="next">Next</button>
-                        </div>
                     </form>
 
+                    <?php /* Rendered outside #ptk-nl-form on purpose: it has its own <form>s, and forms can't
+                            nest. Always rendered (4.37.0): a never-saved newsletter gets "Save and get a
+                            preview link" too, which saves it first. */ ?>
+                    <?php self::render_preview_panel( $edit_id ); ?>
+
                     <?php if ( $edit_id ) : ?>
-                        <?php /* Rendered outside #ptk-nl-form on purpose: it has its own <form>s, and forms can't nest. */ ?>
-                        <?php self::render_preview_panel( $edit_id ); ?>
 
                         <?php $look = PTK_Newsletter_Look::for_issue( $edit_id ); ?>
-                        <p class="ptk-nl-look-line" data-step="5">This issue will look <?php echo esc_html( PTK_Newsletter_Theme::label( $look['theme'] ) ); ?>. <a href="<?php echo esc_url( PTK_Share_Settings::page_url() ); ?>">Change how new issues look</a></p>
+                        <p class="ptk-nl-look-line" data-step="<?php echo (int) self::STEP_CHECK; ?>">This issue will look <?php echo esc_html( PTK_Newsletter_Theme::label( $look['theme'] ) ); ?>. <a href="<?php echo esc_url( PTK_Share_Settings::page_url() ); ?>">Change how new issues look</a></p>
 
                         <?php /* Same pattern as the preview panel: a sibling of #ptk-nl-form with its own
                                 data-step="5", so showStep() owns it. It saves by AJAX, never by this form. */ ?>
@@ -1600,6 +1627,15 @@ class PTK_Newsletter_Builder {
                             <?php PTK_Share_Panel::render( $edit_id ); ?>
                         <?php endif; ?>
                     <?php endif; ?>
+
+                    <?php /* 4.37.0: one footer for every step, always LAST -- after the step's
+                            panels, never between them (step 5/6 used to leave Back floating
+                            mid-page). Outside the form: plain type="button"s, delegated in JS.
+                            No data-step: showStep() hides Back on step 1 and Next on the last. */ ?>
+                    <div class="ptk-nl-step-nav">
+                        <button type="button" class="button ptk-nl-step-back" data-step-nav="prev">Back</button>
+                        <button type="button" class="button button-primary ptk-nl-step-next" data-step-nav="next">Next</button>
+                    </div>
                 </div>
 
                 <?php /* Task 4: the "Preview" toggle shown at 782px and below -- new look only,
@@ -1641,6 +1677,7 @@ class PTK_Newsletter_Builder {
      * @param int $edit_id Existing, validated pta_newsletter post id.
      */
     protected static function render_preview_panel( $edit_id ) {
+        $edit_id = (int) $edit_id;
         // A preview link only opens drafts (PTK_Public_Preview matches
         // draft/pending/private/future) and its token is deleted on publish,
         // so offering one for a live newsletter would hand out a dead link.
@@ -1648,7 +1685,7 @@ class PTK_Newsletter_Builder {
         if ( 'publish' === get_post_status( $edit_id ) ) {
             $live_url = (string) get_permalink( $edit_id );
             ?>
-            <div class="ptk-nl-preview-panel" data-step="5">
+            <div class="ptk-nl-preview-panel" data-step="<?php echo (int) self::STEP_CHECK; ?>">
                 <h3>Link to your newsletter</h3>
                 <p class="description"><label for="ptk-nl-live-url">Your newsletter is live. Anyone with this link can read it:</label></p>
                 <input type="text" readonly value="<?php echo esc_attr( $live_url ); ?>" id="ptk-nl-live-url" onclick="this.select();" />
@@ -1659,13 +1696,16 @@ class PTK_Newsletter_Builder {
             return;
         }
         ?>
-        <div class="ptk-nl-preview-panel" data-step="5" data-preview-link-panel data-post-id="<?php echo esc_attr( $edit_id ); ?>">
-            <h3>Share a preview link</h3>
-            <p class="description">Let someone &#8212; like a principal or PTA president &#8212; see this draft before it&#8217;s published, without needing a login. The link stops working after 7 days.</p>
+        <div class="ptk-nl-preview-panel ptk-nl-check-panel" data-step="<?php echo (int) self::STEP_CHECK; ?>" data-preview-link-panel data-post-id="<?php echo esc_attr( $edit_id ); ?>">
+            <h3>Have someone look first</h3>
+            <p class="description">Send a link to your principal or PTA president. They can read it without logging in. The link stops working after 7 days, or when you publish.</p>
             <div data-preview-link-body>
                 <?php echo self::preview_link_body_html( $edit_id ); // phpcs:ignore WordPress.Security.EscapeOutput -- escaped as it is built. ?>
             </div>
             <p class="ptk-nl-preview-link-status" data-preview-link-status role="status" aria-live="polite"></p>
+            <?php /* form="ptk-nl-form": this panel sits outside the main form (it has
+                    forms of its own, and forms can't nest), but these buttons save it. */ ?>
+            <p class="ptk-nl-check-or">Or <button type="submit" form="ptk-nl-form" name="ptk_nl_status" value="preview" class="button-link" formtarget="_blank">open the full preview</button> to read it yourself, in a new tab.</p>
         </div>
         <?php
     }
@@ -1682,7 +1722,7 @@ class PTK_Newsletter_Builder {
         $preview_url = PTK_Public_Preview::active_preview_url( $edit_id );
         $return_url  = add_query_arg( array(
             'ptk_nl_edit_id' => $edit_id,
-            'ptk_nl_step'    => 4,
+            'ptk_nl_step'    => self::STEP_CHECK,
         ), self::url() );
         // The generate/revoke handlers are registered on the
         // `admin_action_{$action}` hooks, which only wp-admin/admin.php fires
@@ -1703,14 +1743,12 @@ class PTK_Newsletter_Builder {
                 <input type="hidden" name="ptk_preview_return" value="<?php echo esc_attr( $return_url ); ?>">
                 <button type="submit" class="button button-link-delete">Stop sharing</button>
             </form>
+            <p class="ptk-nl-check-resave">Changed something since? <button type="submit" form="ptk-nl-form" name="ptk_nl_status" value="share_preview" class="button-link">Save your changes</button> so the link shows them.</p>
         <?php else : ?>
-            <form method="post" action="<?php echo esc_url( $post_action ); ?>" data-preview-link-action="generate">
-                <?php wp_nonce_field( 'ptk_generate_preview_' . $edit_id ); ?>
-                <input type="hidden" name="action" value="ptk_generate_preview">
-                <input type="hidden" name="post" value="<?php echo esc_attr( $edit_id ); ?>">
-                <input type="hidden" name="ptk_preview_return" value="<?php echo esc_attr( $return_url ); ?>">
-                <button type="submit" class="button">Create a preview link (no login needed)</button>
-            </form>
+            <?php /* 4.37.0: one button that saves AND makes the link, so the link can
+                    never show an older version of the draft than the one on screen.
+                    form="ptk-nl-form" because this sits outside the main form. */ ?>
+            <button type="submit" form="ptk-nl-form" name="ptk_nl_status" value="share_preview" class="button button-primary">Save and get a preview link</button>
         <?php endif; ?>
         <?php
         return (string) ob_get_clean();
@@ -1993,18 +2031,18 @@ class PTK_Newsletter_Builder {
                 </div>
                 <div class="ptk-nl-field-group">
                     <label for="ptk-nl-header-headline"><?php echo self::fl( 'header', 'headline', 'Headline' ); ?></label>
-                    <input type="text" id="ptk-nl-header-headline" data-field="headline" value="<?php echo esc_attr( isset( $data['headline'] ) ? $data['headline'] : '' ); ?>" aria-describedby="ptk-nl-header-headline-hint">
-                    <p class="description" id="ptk-nl-header-headline-hint">The big title at the top — for example "Week of September 14." Leave blank and we'll use the week of your issue date.</p>
+                    <input type="text" id="ptk-nl-header-headline" data-field="headline" placeholder="Week of September 14" value="<?php echo esc_attr( isset( $data['headline'] ) ? $data['headline'] : '' ); ?>" aria-describedby="ptk-nl-header-headline-hint">
+                    <p class="description" id="ptk-nl-header-headline-hint">Leave blank to use the week of your issue date.</p>
                 </div>
                 <div class="ptk-nl-field-group">
                     <label for="ptk-nl-header-summary"><?php echo self::fl( 'header', 'summary', 'One-line summary' ); ?></label>
-                    <input type="text" id="ptk-nl-header-summary" data-field="summary" value="<?php echo esc_attr( isset( $data['summary'] ) ? $data['summary'] : '' ); ?>" aria-describedby="ptk-nl-header-summary-hint">
-                    <p class="description" id="ptk-nl-header-summary-hint">Optional. One short line under the date saying what the issue is about. For example: ASE registration is open this week. About 60 characters fits on one line.</p>
+                    <input type="text" id="ptk-nl-header-summary" data-field="summary" placeholder="ASE registration is open this week" value="<?php echo esc_attr( isset( $data['summary'] ) ? $data['summary'] : '' ); ?>" aria-describedby="ptk-nl-header-summary-hint">
+                    <p class="description" id="ptk-nl-header-summary-hint">Optional. One line under the date. About 60 characters.</p>
                 </div>
                 <div class="ptk-nl-field-group">
                     <label for="ptk-nl-header-greeting"><?php echo self::fl( 'header', 'greeting', 'Greeting' ); ?></label>
-                    <textarea id="ptk-nl-header-greeting" data-field="greeting" rows="2" aria-describedby="ptk-nl-header-greeting-hint"><?php echo esc_textarea( isset( $data['greeting'] ) ? $data['greeting'] : '' ); ?></textarea>
-                    <p class="description" id="ptk-nl-header-greeting-hint">A friendly hello and what&#8217;s coming up. For example: Hi Northeast families &#8212; it&#8217;s the last week of school!</p>
+                    <textarea id="ptk-nl-header-greeting" data-field="greeting" placeholder="Hi Northeast families, it&#8217;s the last week of school!" rows="2" aria-describedby="ptk-nl-header-greeting-hint"><?php echo esc_textarea( isset( $data['greeting'] ) ? $data['greeting'] : '' ); ?></textarea>
+                    <p class="description" id="ptk-nl-header-greeting-hint">A friendly hello and what&#8217;s coming up.</p>
                 </div>
                 <?php
                 break;
@@ -2013,23 +2051,23 @@ class PTK_Newsletter_Builder {
                 ?>
                 <div class="ptk-nl-field-group">
                     <label for="ptk-nl-announcement-when"><?php echo self::fl( 'announcement', 'when', 'When' ); ?></label>
-                    <input type="text" id="ptk-nl-announcement-when" data-field="when" value="<?php echo esc_attr( isset( $data['when'] ) ? $data['when'] : '' ); ?>" aria-describedby="ptk-nl-announcement-when-hint">
-                    <p class="description" id="ptk-nl-announcement-when-hint">Optional. When it happens or closes, in a few words. For example: Closes Thursday, Sept 17 at noon. About 60 characters fits on one line.</p>
+                    <input type="text" id="ptk-nl-announcement-when" data-field="when" placeholder="Closes Thursday, Sept 17 at noon" value="<?php echo esc_attr( isset( $data['when'] ) ? $data['when'] : '' ); ?>" aria-describedby="ptk-nl-announcement-when-hint">
+                    <p class="description" id="ptk-nl-announcement-when-hint">Optional. When it happens or closes. About 60 characters.</p>
                 </div>
                 <div class="ptk-nl-field-group">
                     <label for="ptk-nl-announcement-headline"><?php echo self::fl( 'announcement', 'headline', 'Headline' ); ?></label>
-                    <input type="text" id="ptk-nl-announcement-headline" data-field="headline" value="<?php echo esc_attr( isset( $data['headline'] ) ? $data['headline'] : '' ); ?>" aria-describedby="ptk-nl-announcement-headline-hint">
-                    <p class="description" id="ptk-nl-announcement-headline-hint">One sentence that says the news. For example: ASE registration opens Monday. PTA members go first. About 30 characters reads best at this size; longer still works.</p>
+                    <input type="text" id="ptk-nl-announcement-headline" data-field="headline" placeholder="ASE registration opens Monday." value="<?php echo esc_attr( isset( $data['headline'] ) ? $data['headline'] : '' ); ?>" aria-describedby="ptk-nl-announcement-headline-hint">
+                    <p class="description" id="ptk-nl-announcement-headline-hint">One sentence that says the news. About 30 characters reads best.</p>
                 </div>
                 <div class="ptk-nl-field-group">
                     <label for="ptk-nl-announcement-text"><?php echo self::fl( 'announcement', 'text', 'Text' ); ?></label>
-                    <textarea id="ptk-nl-announcement-text" data-field="text" rows="3" aria-describedby="ptk-nl-announcement-text-hint"><?php echo esc_textarea( isset( $data['text'] ) ? $data['text'] : '' ); ?></textarea>
-                    <p class="description" id="ptk-nl-announcement-text-hint">A sentence or two with the details. For example: Twelve classes for grades K&#8211;5, Tuesdays and Wednesdays, 3 to 4 PM. About 90 characters keeps it to two lines.</p>
+                    <textarea id="ptk-nl-announcement-text" data-field="text" placeholder="Twelve classes for grades K&#8211;5, Tuesdays and Wednesdays, 3 to 4 PM." rows="3" aria-describedby="ptk-nl-announcement-text-hint"><?php echo esc_textarea( isset( $data['text'] ) ? $data['text'] : '' ); ?></textarea>
+                    <p class="description" id="ptk-nl-announcement-text-hint">A sentence or two with the details. About 90 characters.</p>
                 </div>
                 <div class="ptk-nl-field-group">
                     <label for="ptk-nl-announcement-button_text"><?php echo self::fl( 'announcement', 'button_text', 'Button words' ); ?></label>
-                    <input type="text" id="ptk-nl-announcement-button_text" data-field="button_text" value="<?php echo esc_attr( isset( $data['button_text'] ) ? $data['button_text'] : '' ); ?>" aria-describedby="ptk-nl-announcement-button_text-hint">
-                    <p class="description" id="ptk-nl-announcement-button_text-hint">Optional. What the button says. For example: Go to ASE registration</p>
+                    <input type="text" id="ptk-nl-announcement-button_text" data-field="button_text" placeholder="Go to ASE registration" value="<?php echo esc_attr( isset( $data['button_text'] ) ? $data['button_text'] : '' ); ?>" aria-describedby="ptk-nl-announcement-button_text-hint">
+                    <p class="description" id="ptk-nl-announcement-button_text-hint">Optional.</p>
                 </div>
                 <div class="ptk-nl-field-group">
                     <label for="ptk-nl-announcement-button_url"><?php echo self::fl( 'announcement', 'button_url', 'Button link' ); ?></label>
@@ -2054,13 +2092,12 @@ class PTK_Newsletter_Builder {
                             </div>
                             <div class="ptk-nl-field-group">
                                 <label>Time</label>
-                                <input type="text" data-field="time">
-                                <p class="description">Optional. For example: 8:30 AM&#8211;12:30 PM, or noon.</p>
+                                <input type="text" data-field="time" placeholder="8:30 AM&#8211;12:30 PM, or noon">
+                                <p class="description">Optional.</p>
                             </div>
                             <div class="ptk-nl-field-group">
                                 <label>What happens</label>
-                                <input type="text" data-field="what">
-                                <p class="description">For example: PTA members only, or Registration closes.</p>
+                                <input type="text" data-field="what" placeholder="PTA members only">
                             </div>
                             <button type="button" class="button ptk-nl-remove-row">Remove</button>
                         </div>
@@ -2114,13 +2151,12 @@ class PTK_Newsletter_Builder {
                         </div>
                         <div class="ptk-nl-field-group">
                             <label><?php echo self::fl( 'events', 'title', 'Title' ); ?></label>
-                            <input type="text" data-field="title">
-                            <p class="description">What it&#8217;s called. For example: Last Day of School</p>
+                            <input type="text" data-field="title" placeholder="Last Day of School">
                         </div>
                         <div class="ptk-nl-field-group">
                             <label><?php echo self::fl( 'events', 'desc', 'Description' ); ?></label>
-                            <textarea data-field="desc" rows="2"></textarea>
-                            <p class="description">One short line. For example: Early dismissal for students.</p>
+                            <textarea data-field="desc" placeholder="Early dismissal for students." rows="2"></textarea>
+                            <p class="description">Optional.</p>
                         </div>
                         <button type="button" class="button ptk-nl-remove-row">Remove</button>
                     </div>
@@ -2132,13 +2168,13 @@ class PTK_Newsletter_Builder {
                 ?>
                 <div class="ptk-nl-field-group">
                     <label for="ptk-nl-featured-eyebrow"><?php echo self::fl( 'featured', 'eyebrow', 'Short label' ); ?></label>
-                    <input type="text" id="ptk-nl-featured-eyebrow" data-field="eyebrow" value="<?php echo esc_attr( isset( $data['eyebrow'] ) ? $data['eyebrow'] : '' ); ?>" aria-describedby="ptk-nl-featured-eyebrow-hint">
-                    <p class="description" id="ptk-nl-featured-eyebrow-hint">Optional. Two or three words naming the section, shown as &#8220;&#167; &#8230;&#8221; above the headline. For example: Date change. If you leave it blank we use &#8220;Top story&#8221;.</p>
+                    <input type="text" id="ptk-nl-featured-eyebrow" data-field="eyebrow" placeholder="Date change" value="<?php echo esc_attr( isset( $data['eyebrow'] ) ? $data['eyebrow'] : '' ); ?>" aria-describedby="ptk-nl-featured-eyebrow-hint">
+                    <p class="description" id="ptk-nl-featured-eyebrow-hint">Optional. Two or three words above the headline. Leave blank for &#8220;Top story&#8221;.</p>
                 </div>
                 <div class="ptk-nl-field-group">
                     <label for="ptk-nl-featured-headline"><?php echo self::fl( 'featured', 'headline', 'Headline' ); ?></label>
-                    <input type="text" id="ptk-nl-featured-headline" data-field="headline" value="<?php echo esc_attr( isset( $data['headline'] ) ? $data['headline'] : '' ); ?>" aria-describedby="ptk-nl-featured-headline-hint">
-                    <p class="description" id="ptk-nl-featured-headline-hint">A whole sentence that carries the news. For example: Film on the Field moves to Friday, October 16. About 40 characters fits on one line.</p>
+                    <input type="text" id="ptk-nl-featured-headline" data-field="headline" placeholder="Film on the Field moves to Friday, October 16." value="<?php echo esc_attr( isset( $data['headline'] ) ? $data['headline'] : '' ); ?>" aria-describedby="ptk-nl-featured-headline-hint">
+                    <p class="description" id="ptk-nl-featured-headline-hint">A whole sentence that carries the news. About 40 characters.</p>
                 </div>
                 <div class="ptk-nl-field-group">
                     <label for="ptk-nl-featured-body"><?php echo self::fl( 'featured', 'body', 'Story' ); ?></label>
@@ -2174,8 +2210,8 @@ class PTK_Newsletter_Builder {
                 <div class="ptk-nl-field-group">
                     <label for="ptk-nl-featured-link_url"><?php echo self::fl( 'featured', 'link_url', 'Link address' ); ?></label>
                     <?php /* type="text", not "url": an email address must be accepted (see the announcement's button link). */ ?>
-                    <input type="text" inputmode="url" id="ptk-nl-featured-link_url" data-field="link_url" data-validate="link-or-email" value="<?php echo esc_attr( isset( $data['link_url'] ) ? $data['link_url'] : '' ); ?>" aria-describedby="ptk-nl-featured-link_url-hint">
-                    <p class="description" id="ptk-nl-featured-link_url-hint">Optional. A web address (https://&#8230;) or an email address. For example: https://northeastpta.org/volunteer/</p>
+                    <input type="text" inputmode="url" id="ptk-nl-featured-link_url" data-field="link_url" placeholder="https://&#8230; or name@school.org" data-validate="link-or-email" value="<?php echo esc_attr( isset( $data['link_url'] ) ? $data['link_url'] : '' ); ?>" aria-describedby="ptk-nl-featured-link_url-hint">
+                    <p class="description" id="ptk-nl-featured-link_url-hint">Optional. A web address or an email address.</p>
                 </div>
                 <div class="ptk-nl-field-group ptk-nl-link-style-group">
                     <span class="ptk-nl-field-label" id="ptk-nl-featured-link_style-label">Show it as</span>
@@ -2188,8 +2224,8 @@ class PTK_Newsletter_Builder {
                 </div>
                 <div class="ptk-nl-field-group">
                     <label for="ptk-nl-featured-link_text"><?php echo self::fl( 'featured', 'link_text', 'Link wording' ); ?></label>
-                    <input type="text" id="ptk-nl-featured-link_text" data-field="link_text" value="<?php echo esc_attr( isset( $data['link_text'] ) ? $data['link_text'] : '' ); ?>" aria-describedby="ptk-nl-featured-link_text-hint">
-                    <p class="description" id="ptk-nl-featured-link_text-hint">For example: Sign up for a shift. For an email address you can leave this blank and we&#8217;ll show the address.</p>
+                    <input type="text" id="ptk-nl-featured-link_text" data-field="link_text" placeholder="Sign up for a shift" value="<?php echo esc_attr( isset( $data['link_text'] ) ? $data['link_text'] : '' ); ?>" aria-describedby="ptk-nl-featured-link_text-hint">
+                    <p class="description" id="ptk-nl-featured-link_text-hint">For an email address you can leave this blank.</p>
                 </div>
                 <?php
                 break;
@@ -2208,13 +2244,13 @@ class PTK_Newsletter_Builder {
                         <input type="hidden" data-field="source_post" value="0">
                         <div class="ptk-nl-field-group">
                             <label><?php echo self::fl( 'story_cards', 'eyebrow', 'Short label' ); ?></label>
-                            <input type="text" data-field="eyebrow">
-                            <p class="description">Optional. Two or three words naming the section, shown as &#8220;&#167; &#8230;&#8221; above the headline. For example: Date change. If you leave it blank we use &#8220;More news&#8221;.</p>
+                            <input type="text" data-field="eyebrow" placeholder="Date change">
+                            <p class="description">Optional. Two or three words above the headline. Leave blank for &#8220;More news&#8221;.</p>
                         </div>
                         <div class="ptk-nl-field-group">
                             <label><?php echo self::fl( 'story_cards', 'heading', 'Heading' ); ?></label>
-                            <input type="text" data-field="heading">
-                            <p class="description">A whole sentence that carries the news. For example: Film on the Field moves to Friday, October 16. About 40 characters fits on one line.</p>
+                            <input type="text" data-field="heading" placeholder="Film on the Field moves to Friday, October 16.">
+                            <p class="description">A whole sentence that carries the news. About 40 characters.</p>
                         </div>
                         <div class="ptk-nl-field-group">
                             <label><?php echo self::fl( 'story_cards', 'body', 'Story' ); ?></label>
@@ -2240,8 +2276,8 @@ class PTK_Newsletter_Builder {
                         <div class="ptk-nl-field-group">
                             <label><?php echo self::fl( 'story_cards', 'link_url', 'Link address' ); ?></label>
                             <?php /* type="text", not "url": an email address must be accepted. */ ?>
-                            <input type="text" inputmode="url" data-field="link_url" data-validate="link-or-email">
-                            <p class="description">Optional. A web address (https://&#8230;) or an email address. For example: https://northeastpta.org/volunteer/</p>
+                            <input type="text" inputmode="url" data-field="link_url" placeholder="https://&#8230; or name@school.org" data-validate="link-or-email">
+                            <p class="description">Optional. A web address or an email address.</p>
                         </div>
                         <div class="ptk-nl-field-group ptk-nl-link-style-group">
                             <span class="ptk-nl-field-label" data-link-style-label>Show it as</span>
@@ -2254,8 +2290,8 @@ class PTK_Newsletter_Builder {
                         </div>
                         <div class="ptk-nl-field-group">
                             <label><?php echo self::fl( 'story_cards', 'link_text', 'Link wording' ); ?></label>
-                            <input type="text" data-field="link_text">
-                            <p class="description">For example: Sign up for a shift. For an email address you can leave this blank and we&#8217;ll show the address.</p>
+                            <input type="text" data-field="link_text" placeholder="Sign up for a shift">
+                            <p class="description">For an email address you can leave this blank.</p>
                         </div>
                         <button type="button" class="button ptk-nl-remove-row">Remove</button>
                     </div>
@@ -2267,8 +2303,8 @@ class PTK_Newsletter_Builder {
                 ?>
                 <div class="ptk-nl-field-group">
                     <label for="ptk-nl-quick_notes-label">Group label</label>
-                    <input type="text" id="ptk-nl-quick_notes-label" data-field="label" value="<?php echo esc_attr( isset( $data['label'] ) ? $data['label'] : '' ); ?>" aria-describedby="ptk-nl-quick_notes-label-hint">
-                    <p class="description" id="ptk-nl-quick_notes-label-hint">Shown as &#8220;&#167; &#8230;&#8221; above the notes. For example: Good to know. If you leave it blank we use &#8220;Quick notes&#8221;.</p>
+                    <input type="text" id="ptk-nl-quick_notes-label" data-field="label" placeholder="Good to know" value="<?php echo esc_attr( isset( $data['label'] ) ? $data['label'] : '' ); ?>" aria-describedby="ptk-nl-quick_notes-label-hint">
+                    <p class="description" id="ptk-nl-quick_notes-label-hint">Shown above the notes. Leave blank for &#8220;Quick notes&#8221;.</p>
                 </div>
                 <div class="ptk-nl-rows" data-rows data-rows-for="items"></div>
                 <button type="button" class="button ptk-nl-add">+ Add note</button>
@@ -2279,13 +2315,13 @@ class PTK_Newsletter_Builder {
                         <input type="hidden" data-field="source_post" value="0">
                         <div class="ptk-nl-field-group">
                             <label>Headline</label>
-                            <input type="text" data-field="heading">
-                            <p class="description">A few words. For example: Lunch menu. About 40 characters fits on one line.</p>
+                            <input type="text" data-field="heading" placeholder="Lunch menu">
+                            <p class="description">A few words. About 40 characters.</p>
                         </div>
                         <div class="ptk-nl-field-group">
                             <label><?php echo self::fl( 'quick_notes', 'body', 'Text' ); ?></label>
-                            <textarea data-field="body" rows="2"></textarea>
-                            <p class="description">A sentence or two. For example: This week&#8217;s menus are always on the site.</p>
+                            <textarea data-field="body" placeholder="This week&#8217;s menus are always on the site." rows="2"></textarea>
+                            <p class="description">A sentence or two.</p>
                         </div>
                         <div class="ptk-nl-field-group">
                             <label><?php echo self::fl( 'quick_notes', 'link_url', 'Link address' ); ?></label>
@@ -2295,8 +2331,7 @@ class PTK_Newsletter_Builder {
                         </div>
                         <div class="ptk-nl-field-group">
                             <label><?php echo self::fl( 'quick_notes', 'link_text', 'Link wording' ); ?></label>
-                            <input type="text" data-field="link_text">
-                            <p class="description">What the link says. For example: See the menu</p>
+                            <input type="text" data-field="link_text" placeholder="See the menu">
                         </div>
                         <button type="button" class="button ptk-nl-remove-row">Remove</button>
                     </div>
@@ -2308,8 +2343,7 @@ class PTK_Newsletter_Builder {
                 ?>
                 <div class="ptk-nl-field-group">
                     <label for="ptk-nl-footer-signoff"><?php echo self::fl( 'footer', 'signoff', 'Sign-off' ); ?></label>
-                    <textarea id="ptk-nl-footer-signoff" data-field="signoff" rows="2" aria-describedby="ptk-nl-footer-signoff-hint"><?php echo esc_textarea( isset( $data['signoff'] ) ? $data['signoff'] : '' ); ?></textarea>
-                    <p class="description" id="ptk-nl-footer-signoff-hint">How you sign off. For example: With gratitude, Your PTA Board</p>
+                    <textarea id="ptk-nl-footer-signoff" data-field="signoff" placeholder="With gratitude, Your PTA Board" rows="2"><?php echo esc_textarea( isset( $data['signoff'] ) ? $data['signoff'] : '' ); ?></textarea>
                 </div>
                 <div class="ptk-nl-field-group">
                     <label>Links</label>
@@ -2320,13 +2354,12 @@ class PTK_Newsletter_Builder {
                         <div class="ptk-nl-row" data-row>
                             <div class="ptk-nl-field-group">
                                 <label><?php echo self::fl( 'footer', 'link_label', 'Link wording' ); ?></label>
-                                <input type="text" data-field="label">
-                                <p class="description">What it says. For example: Full calendar</p>
+                                <input type="text" data-field="label" placeholder="Full calendar">
                             </div>
                             <div class="ptk-nl-field-group">
                                 <label><?php echo self::fl( 'footer', 'link_url', 'Link address' ); ?></label>
-                                <input type="url" data-field="url" data-validate="link">
-                                <p class="description">Where it goes.</p>
+                                <input type="text" inputmode="url" data-field="url" data-validate="link-or-email">
+                                <p class="description">A web address, or an email address.</p>
                             </div>
                             <button type="button" class="button ptk-nl-remove-row">Remove</button>
                         </div>

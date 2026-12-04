@@ -286,4 +286,8 @@ $ev = $d::sanitize_blocks( array( array( 'type' => 'events', 'data' => array( 'r
 $evr = $ev[ array_search( 'events', array_column( $ev, 'type' ), true ) ]['data']['rows'];
 ptk_test_ok( array( 'STEAM Night', 'Author visit', 'Second same day', 'TBD' ) === array_column( $evr, 'title' ), 'Coming up: soonest first, same day keeps entry order, undated last' );
 
+// 4.37.0: footer links take an email address too, and keep everything they took before.
+ptk_test_ok( 'mailto:pta@school.org' === PTK_Newsletter_Data::sanitize_footer_url( ' pta@school.org ' ), 'Footer: bare email becomes mailto' );
+ptk_test_ok( 'https://example.org/cal' === PTK_Newsletter_Data::sanitize_footer_url( 'https://example.org/cal' ), 'Footer: web address unchanged' );
+
 ptk_test_done();

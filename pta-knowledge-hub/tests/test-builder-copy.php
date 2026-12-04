@@ -79,8 +79,9 @@ ptk_test_ok( 'School name' === $c::label( true, 'header', 'school_name', 'School
 // current literal step titles.
 ptk_test_ok( 'Finish editing' === $c::step_title( false, 4 ), 'step 4 off matches the current title' );
 ptk_test_ok( 'Put it in order' === $c::step_title( true, 4 ), 'step 4 on is the plainer name' );
-ptk_test_ok( 'Publish & share' === $c::step_title( false, 5 ), 'step 5 off matches the current title' );
-ptk_test_ok( 'Send it out' === $c::step_title( true, 5 ), 'step 5 on is the plainer name' );
+ptk_test_ok( 'Check it' === $c::step_title( true, 5 ), 'step 5 is Check it (4.37.0)' );
+ptk_test_ok( 'Publish & share' === $c::step_title( false, 6 ), 'step 6 off is Publish & share' );
+ptk_test_ok( 'Send it out' === $c::step_title( true, 6 ), 'step 6 on is the plainer name' );
 ptk_test_ok( 'The basics' === $c::step_title( true, 1, 'The basics' ), 'a step with no entry (1-3) falls back unchanged' );
 
 foreach ( PTK_Builder_Copy::BANNED_WORDS as $word ) {

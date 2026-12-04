@@ -346,7 +346,7 @@ class PTK_Newsletter_Data {
                     }
                     $clean_links[] = array(
                         'label' => sanitize_text_field( self::str_field( isset( $link['label'] ) ? $link['label'] : '' ) ),
-                        'url'   => esc_url_raw( self::str_field( isset( $link['url'] ) ? $link['url'] : '' ) ),
+                        'url'   => self::sanitize_footer_url( isset( $link['url'] ) ? $link['url'] : '' ),
                     );
                 }
                 return array(
@@ -380,6 +380,22 @@ class PTK_Newsletter_Data {
      * @param mixed $url Raw link.
      * @return string
      */
+    /**
+     * Footer links: a bare email address becomes a mailto: link (4.37.0);
+     * anything else is cleaned exactly as before, so saved footers keep
+     * every link they had.
+     *
+     * @param mixed $url Raw value.
+     * @return string
+     */
+    public static function sanitize_footer_url( $url ) {
+        $url = trim( self::str_field( $url ) );
+        if ( preg_match( '/^[^@\s:\/]+@[^@\s\/]+\.[^@\s\/]+$/', $url ) ) {
+            return esc_url_raw( 'mailto:' . $url );
+        }
+        return esc_url_raw( $url );
+    }
+
     public static function sanitize_link_url( $url ) {
         $url = trim( self::str_field( $url ) );
         if ( preg_match( '/^[^@\s:\/]+@[^@\s\/]+\.[^@\s\/]+$/', $url ) ) {

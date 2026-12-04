@@ -517,7 +517,7 @@ class PTK_Share_Panel {
         // rendering the picture's markup itself more than once.
         $full_url_for_mirrors = self::current_picture_url( $post_id );
         ?>
-        <div class="ptk-nl-share-panel"<?php echo PTK_Hub_Look::on() ? ' id="ptk-nl-share-panel"' : ''; // phpcs:ignore WordPress.Security.EscapeOutput -- static string, no user input. ?> data-step="5" data-share-panel data-post-id="<?php echo esc_attr( $post_id ); ?>">
+        <div class="ptk-nl-share-panel"<?php echo PTK_Hub_Look::on() ? ' id="ptk-nl-share-panel"' : ''; // phpcs:ignore WordPress.Security.EscapeOutput -- static string, no user input. ?> data-step="<?php echo (int) PTK_Newsletter_Builder::STEP_PUBLISH; ?>" data-share-panel data-post-id="<?php echo esc_attr( $post_id ); ?>">
             <div class="ptk-nl-share-intro">
                 <h3>Share this newsletter</h3>
                 <p class="description">Ready-to-paste posts for your PTA&#8217;s pages and groups. Nothing is posted for you &#8212; copy, paste, and change anything you like. Your changes are kept.</p>
