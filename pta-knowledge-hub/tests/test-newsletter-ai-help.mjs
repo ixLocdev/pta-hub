@@ -1,0 +1,98 @@
+// Node test for assets/js/newsletter-ai-help.js: the prompt we hand the
+// volunteer, and reading the AI's answer back into story fields. Answers
+// below are shaped like what ChatGPT, Claude and Grok really send back:
+// bold keys, bullets, code fences, "blank" placeholders, or no format at all.
+//
+// Run: node pta-knowledge-hub/tests/test-newsletter-ai-help.mjs
+
+import { createRequire } from 'module';
+import { fileURLToPath } from 'url';
+import path from 'path';
+
+const require = createRequire( import.meta.url );
+const __dirname = path.dirname( fileURLToPath( import.meta.url ) );
+const { ptkNlAiPrompt, ptkNlAiParse } = require( path.join( __dirname, '..', 'assets', 'js', 'newsletter-ai-help.js' ) );
+
+let failed = false;
+function ok( cond, name ) {
+    console.log( ( cond ? '  ok  - ' : '  FAIL- ' ) + name );
+    if ( ! cond ) {
+        failed = true;
+    }
+}
+function eq( got, want, name ) {
+    const pass = JSON.stringify( got ) === JSON.stringify( want );
+    ok( pass, name + ( pass ? '' : ' -- want ' + JSON.stringify( want ) + ', got ' + JSON.stringify( got ) ) );
+}
+
+// ── Prompt ──
+const today = new Date( 2026, 11, 3 );
+const p1 = ptkNlAiPrompt( 'email', 'hi all!! book fair next thurs in the gym', today );
+ok( p1.includes( 'hi all!! book fair next thurs in the gym' ), 'email prompt carries the pasted text' );
+ok( /child's name/i.test( p1 ), 'prompt asks to leave out children\'s names' );
+ok( p1.includes( 'HEADLINE:' ) && p1.includes( 'STORY:' ) && p1.includes( 'DATE:' ), 'prompt spells out the reply format' );
+ok( p1.includes( 'December 3, 2026' ), 'prompt says today\'s date so "next Thursday" resolves' );
+const p2 = ptkNlAiPrompt( 'flyer', '', today );
+ok( /attached/i.test( p2 ) && /flyer/i.test( p2 ), 'flyer prompt points at the attached picture' );
+ok( ! p2.includes( '<<<' ), 'flyer prompt with no note has no empty quote block' );
+const p3 = ptkNlAiPrompt( 'flyer', 'Book fair flyer', today );
+ok( p3.includes( 'Book fair flyer' ), 'flyer prompt carries the volunteer\'s note' );
+
+// ── Parse: the clean case ──
+const clean = [
+    'LABEL: Book fair',
+    'HEADLINE: The book fair is back on Thursday, Dec 10.',
+    'STORY: Come find a new favorite in the gym from 3 to 6 PM.',
+    '',
+    'Every purchase helps our classroom libraries.',
+    'BUTTON WORDS: Volunteer at the fair',
+    'BUTTON LINK: https://example.org/fair',
+    'DATE: 2026-12-10',
+    'EVENT NAME: Book Fair'
+].join( '\n' );
+eq( ptkNlAiParse( clean ), {
+    ok: true,
+    eyebrow: 'Book fair',
+    headline: 'The book fair is back on Thursday, Dec 10.',
+    body: 'Come find a new favorite in the gym from 3 to 6 PM.\n\nEvery purchase helps our classroom libraries.',
+    link_text: 'Volunteer at the fair',
+    link_url: 'https://example.org/fair',
+    date: '2026-12-10',
+    event: 'Book Fair'
+}, 'clean answer fills every part, story keeps its paragraph break' );
+
+// ── Parse: markdown-ish answers ──
+const fancy = [
+    'Here you go!',
+    '```',
+    '**LABEL:** Picture day',
+    '**HEADLINE:** "Smile! Picture day is Tuesday."',
+    '- **STORY:** Wear your best grin.',
+    '**BUTTON WORDS:** (blank)',
+    '**BUTTON LINK:** [order online](https://photos.example.com/order)',
+    '**DATE:** none',
+    '**EVENT NAME:** N/A',
+    '```'
+].join( '\n' );
+const f = ptkNlAiParse( fancy );
+eq( [ f.ok, f.eyebrow, f.headline, f.body ], [ true, 'Picture day', 'Smile! Picture day is Tuesday.', 'Wear your best grin.' ], 'bold keys, bullets, quotes and code fences are ignored' );
+eq( [ f.link_text, f.link_url, f.date, f.event ], [ '', 'https://photos.example.com/order', '', '' ], '"(blank)", "none", "N/A" mean empty; a markdown link gives its address' );
+
+// ── Parse: lower-case keys and a mailto ──
+const lower = 'headline: Lost and found closes Friday\nstory: Check the bins by the office.\nbutton link: mailto:office@school.org\ndate: Friday';
+const l = ptkNlAiParse( lower );
+eq( [ l.ok, l.headline, l.link_url, l.date ], [ true, 'Lost and found closes Friday', 'office@school.org', '' ], 'lower-case keys work, mailto: is shown as the address, a non-ISO date is dropped' );
+
+// ── Parse: no format at all ──
+const loose = 'The book fair is next week! Come by the gym.\n\nThanks, PTA';
+eq( ptkNlAiParse( loose ), {
+    ok: false,
+    eyebrow: '', headline: '', body: 'The book fair is next week! Come by the gym.\n\nThanks, PTA',
+    link_text: '', link_url: '', date: '', event: ''
+}, 'an answer with no format goes whole into the story, flagged' );
+
+eq( ptkNlAiParse( '   ' ).ok, false, 'an empty answer is not ok' );
+eq( ptkNlAiParse( '   ' ).body, '', 'an empty answer fills nothing' );
+
+console.log( failed ? 'FAILED' : 'PASSED' );
+process.exit( failed ? 1 : 0 );

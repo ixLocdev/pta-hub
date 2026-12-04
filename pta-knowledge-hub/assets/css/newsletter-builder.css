@@ -2104,3 +2104,60 @@ body.ptk-hub-look .ptk-nl-wizard .button.is-copied,
     from { opacity: 0; transform: rotate(-3deg) scale(1.12); }
     to   { opacity: 1; transform: rotate(-3deg) scale(1); }
 }
+
+/* ── 4.39.0 "Get help from your AI" ──
+   A quiet button above the story's boxes; the panel is a full-border card
+   with three numbered steps. No side rails. */
+.ptk-nl-ai { margin: 0 0 16px; }
+.ptk-nl-ai-panel {
+    margin-top: 12px;
+    padding: 16px;
+    border: 1px solid #c9d3d8;
+    border-radius: 10px;
+    background: #f5f9fb;
+}
+.ptk-nl-ai-panel[hidden] { display: none; }
+.ptk-nl-ai-kind {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 20px;
+    margin: 0 0 14px;
+    padding: 0;
+    border: 0;
+}
+.ptk-nl-ai-kind legend {
+    margin-bottom: 6px;
+    font-weight: 600;
+    font-size: 15px;
+}
+.ptk-nl-ai-kind label { min-height: 32px; display: inline-flex; align-items: center; gap: 6px; font-size: 15px; }
+.ptk-nl-ai-step + .ptk-nl-ai-step {
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid #e2e6e4;
+}
+.ptk-nl-ai-step > label,
+.ptk-nl-ai-step-title {
+    display: block;
+    margin: 0 0 6px;
+    font-weight: 600;
+    font-size: 15px;
+    color: #1f2937;
+}
+.ptk-nl-ai-step textarea { width: 100%; }
+.ptk-nl-ai-copy-msg { margin-left: 8px; font-size: 14px; color: #4b5563; }
+.ptk-nl-ai-see { margin-top: 10px; font-size: 14px; }
+.ptk-nl-ai-see > summary { cursor: pointer; color: var(--ptk-primary, #356F8A); min-height: 28px; }
+.ptk-nl-ai-see textarea { margin-top: 6px; font-size: 13px; color: #4b5563; background: #ffffff; }
+.ptk-nl-ai-actions,
+.ptk-nl-ai-confirm {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 16px;
+    margin-top: 10px;
+}
+.ptk-nl-ai-confirm[hidden] { display: none; }
+.ptk-nl-ai-confirm p { flex-basis: 100%; margin: 0; font-size: 15px; }
+.ptk-nl-ai-result p { margin: 10px 0 0; font-size: 15px; color: #1e5a2f; }
+.ptk-nl-ai-result .button { margin-top: 10px; }

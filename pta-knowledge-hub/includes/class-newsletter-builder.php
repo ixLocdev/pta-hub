@@ -55,6 +55,26 @@ class PTK_Newsletter_Builder {
     const STEP_CHECK   = 5;
     const STEP_PUBLISH = 6;
 
+    /**
+     * 4.39.0: "Get help from your AI" on stories. The school's switch, on
+     * Newsletter settings. On unless a school turns it off: the plugin never
+     * sends anything to an AI itself -- the volunteer copies a prompt into
+     * their own ChatGPT / Claude / Grok and pastes the answer back.
+     */
+    const AI_HELP_OPTION = 'ptk_nl_ai_help';
+
+    public static function ai_help_on() {
+        return (bool) get_option( self::AI_HELP_OPTION, 1 );
+    }
+
+    /** The link that opens the helper panel (built by newsletter-builder.js), or '' when the school turned it off. */
+    private static function ai_help_link() {
+        if ( ! self::ai_help_on() ) {
+            return '';
+        }
+        return '<div class="ptk-nl-ai"><button type="button" class="button ptk-nl-ai-open" aria-expanded="false">Get help from your AI</button></div>';
+    }
+
     /** Post meta: the day (Y-m-d) the photo check was confirmed on publish. */
     const META_PII_CONFIRMED = 'ptk_nl_pii_confirmed';
 
@@ -908,6 +928,15 @@ class PTK_Newsletter_Builder {
             true
         );
 
+        // 4.39.0: "Get help from your AI" -- the prompt and the answer reader.
+        wp_enqueue_script(
+            'ptk-newsletter-ai-help',
+            PTK_PLUGIN_URL . 'assets/js/newsletter-ai-help.js',
+            array(),
+            PTK_VERSION,
+            true
+        );
+
         // 4.36.0: the closed-section summary, said the same way PHP says it
         // (PTK_Builder_Copy::section_summary()), so it updates while typing.
         wp_enqueue_script(
@@ -948,7 +977,7 @@ class PTK_Newsletter_Builder {
             // into it (initFocalPickers()). jquery-ui-sortable is no longer
             // needed (round 6: replaced by ptk-newsletter-reorder's
             // pointer-events drag, which also adds touch + keyboard support).
-            array( 'jquery', 'media-upload', 'ptk-focal-point-picker', 'ptk-newsletter-validate', 'ptk-newsletter-summary', 'ptk-newsletter-counter', 'ptk-newsletter-reorder' ),
+            array( 'jquery', 'media-upload', 'ptk-focal-point-picker', 'ptk-newsletter-validate', 'ptk-newsletter-summary', 'ptk-newsletter-ai-help', 'ptk-newsletter-counter', 'ptk-newsletter-reorder' ),
             PTK_VERSION,
             true
         );
@@ -2165,6 +2194,7 @@ class PTK_Newsletter_Builder {
                 break;
 
             case 'featured':
+                echo self::ai_help_link(); // phpcs:ignore -- fixed markup
                 ?>
                 <div class="ptk-nl-field-group">
                     <label for="ptk-nl-featured-eyebrow"><?php echo self::fl( 'featured', 'eyebrow', 'Short label' ); ?></label>
@@ -2242,6 +2272,7 @@ class PTK_Newsletter_Builder {
                     <div class="ptk-nl-row" data-row>
                         <!-- Round 5: which post (if any) this card was imported from -- see the note on TYPE_STORY_CARDS in class-newsletter-data.php. -->
                         <input type="hidden" data-field="source_post" value="0">
+                        <?php echo self::ai_help_link(); // phpcs:ignore -- fixed markup ?>
                         <div class="ptk-nl-field-group">
                             <label><?php echo self::fl( 'story_cards', 'eyebrow', 'Short label' ); ?></label>
                             <input type="text" data-field="eyebrow" placeholder="Date change">

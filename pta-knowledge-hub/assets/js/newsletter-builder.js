@@ -269,6 +269,7 @@
         safeBoot(bindLinkStyle);
         safeBoot(bindEventSort);
         safeBoot(bindCollapsibleRows);
+        safeBoot(bindAiHelp);
         // Added in 4.2.0, fenced off the same way.
         safeBoot(openFilledDisclosures);
         // Added in 4.4.0 (round 3): an existing "crop" photo shows its
@@ -1675,6 +1676,246 @@
             serializeAndPreview();
             updateEventsActionState();
             updateStoriesActionState();
+        });
+    }
+
+    /* ──────────────────────────────────────────
+     * "Get help from your AI" (4.39.0)
+     *
+     * A panel on the top story and on each story. The volunteer pastes a
+     * messy email (or picks "a flyer"), copies a ready-made prompt into
+     * their own ChatGPT / Claude / Grok, and pastes the answer back; we
+     * read it (ptkNlAiParse, newsletter-ai-help.js) into the story's boxes.
+     * Nothing is sent anywhere by this site. The panel's own boxes carry
+     * no [data-field], so they're never saved with the newsletter.
+     * ────────────────────────────────────────── */
+
+    function aiScope($el) {
+        var $row = $el.closest('[data-row]');
+        return $row.length ? $row : $el.closest('.ptk-nl-block');
+    }
+
+    /** Parsed key -> this story's [data-field]. Cards call the headline "heading". */
+    function aiFieldMap($scope) {
+        return {
+            eyebrow: 'eyebrow',
+            headline: $scope.is('[data-row]') ? 'heading' : 'headline',
+            body: 'body',
+            link_text: 'link_text',
+            link_url: 'link_url'
+        };
+    }
+
+    function aiField($scope, name) {
+        // Only this story's own boxes: never a field inside the AI panel,
+        // and for the top story never one inside a nested row.
+        return $scope.find('[data-field="' + name + '"]').filter(function () {
+            return !$(this).closest('.ptk-nl-ai-panel').length &&
+                ($scope.is('[data-row]') || !$(this).closest('[data-row]').length);
+        }).first();
+    }
+
+    function buildAiPanel(id) {
+        var name = id + '-kind';
+        var $p = $('<div class="ptk-nl-ai-panel" hidden></div>').attr('id', id);
+        $p.append(
+            $('<fieldset class="ptk-nl-ai-kind"></fieldset>')
+                .append('<legend>What do you have?</legend>')
+                .append($('<label></label>').append($('<input type="radio" value="email" checked>').attr('name', name)).append(' A messy email or note'))
+                .append($('<label></label>').append($('<input type="radio" value="flyer">').attr('name', name)).append(' A flyer'))
+        );
+        $p.append(
+            $('<div class="ptk-nl-ai-step"></div>')
+                .append($('<label class="ptk-nl-ai-src-label"></label>').attr('for', id + '-src').text('1. Paste it here'))
+                .append($('<textarea class="ptk-nl-ai-src" rows="4"></textarea>').attr('id', id + '-src'))
+                .append('<p class="description">Leave out children’s names.</p>')
+        );
+        $p.append(
+            $('<div class="ptk-nl-ai-step"></div>')
+                .append('<p class="ptk-nl-ai-step-title">2. Copy the prompt, then paste it into ChatGPT, Claude or Grok<span class="ptk-nl-ai-flyer-only" hidden> and attach the flyer picture</span>.</p>')
+                .append('<button type="button" class="button ptk-nl-ai-copy">Copy prompt</button> ')
+                .append('<span class="ptk-nl-ai-copy-msg" role="status"></span>')
+                .append(
+                    $('<details class="ptk-nl-ai-see"></details>')
+                        .append('<summary>See the prompt</summary>')
+                        .append($('<textarea class="ptk-nl-ai-prompt" rows="8" readonly></textarea>').attr('aria-label', 'The prompt'))
+                )
+        );
+        $p.append(
+            $('<div class="ptk-nl-ai-step"></div>')
+                .append($('<label></label>').attr('for', id + '-answer').text('3. Paste the AI’s answer here'))
+                .append($('<textarea class="ptk-nl-ai-answer" rows="5"></textarea>').attr('id', id + '-answer'))
+                .append('<div class="ptk-nl-ai-actions"><button type="button" class="button button-primary ptk-nl-ai-fill">Fill in the story</button><button type="button" class="button-link ptk-nl-ai-close">Close</button></div>')
+                .append('<div class="ptk-nl-ai-confirm" hidden><p>This story already has words in it. Replace them with the AI’s?</p><button type="button" class="button button-primary ptk-nl-ai-replace">Replace them</button><button type="button" class="button ptk-nl-ai-keep">Keep mine</button></div>')
+                .append('<div class="ptk-nl-ai-result" role="status"></div>')
+        );
+        return $p;
+    }
+
+    function aiKind($panel) {
+        return $panel.find('.ptk-nl-ai-kind input:checked').val() === 'flyer' ? 'flyer' : 'email';
+    }
+
+    function refreshAiPrompt($panel) {
+        var kind = aiKind($panel);
+        var flyer = 'flyer' === kind;
+        $panel.find('.ptk-nl-ai-src-label').text(flyer ? '1. Anything to add? (optional)' : '1. Paste it here');
+        $panel.find('.ptk-nl-ai-src').attr('placeholder', flyer ? 'This is the book fair flyer' : 'Paste the email or note');
+        $panel.find('.ptk-nl-ai-flyer-only').prop('hidden', !flyer);
+        $panel.find('.ptk-nl-ai-prompt').val(window.ptkNlAiPrompt(kind, $panel.find('.ptk-nl-ai-src').val()));
+    }
+
+    function aiApply($panel, parsed) {
+        var $scope = aiScope($panel);
+        var map = aiFieldMap($scope);
+        Object.keys(map).forEach(function (key) {
+            if (!parsed[key]) {
+                return;
+            }
+            var $f = aiField($scope, map[key]);
+            if ($f.length) {
+                $f.val(parsed[key]).trigger('input');
+                tintFlash($f[0]);
+            }
+        });
+
+        var $result = $panel.find('.ptk-nl-ai-result').empty();
+        $result.append($('<p></p>').text(parsed.ok
+            ? 'Filled in. Read it over and change anything you like.'
+            : 'Couldn’t sort this into parts, so it all went into the story box. Check it over.'));
+
+        var $events = $('#ptk-nl-blocks > .ptk-nl-block[data-type="events"] [data-rows-for="rows"]').first();
+        var eventName = parsed.event || parsed.headline;
+        if (parsed.date && eventName && $events.length) {
+            $result.append(
+                $('<button type="button" class="button ptk-nl-ai-add-date"></button>')
+                    .text('Also add ' + shortDate(parsed.date) + ' · ' + eventName + ' to Coming up')
+                    .data('ptkAiEvent', { date: parsed.date, title: eventName })
+            );
+        }
+        announce(parsed.ok ? 'Story filled in.' : 'Answer added to the story box.');
+    }
+
+    function bindAiHelp() {
+        $(document).on('click', '.ptk-nl-ai-open', function (e) {
+            e.preventDefault();
+            var $btn = $(this);
+            var $wrap = $btn.closest('.ptk-nl-ai');
+            var $panel = $wrap.children('.ptk-nl-ai-panel');
+            if (!$panel.length) {
+                uidCounter++;
+                $panel = buildAiPanel('ptk-nl-ai-' + uidCounter);
+                $wrap.append($panel);
+                $btn.attr('aria-controls', $panel.attr('id'));
+                refreshAiPrompt($panel);
+            }
+            var opening = $panel.prop('hidden');
+            $btn.attr('aria-expanded', opening ? 'true' : 'false');
+            if (opening) {
+                $panel.prop('hidden', false);
+                growIn($panel[0], 240, 0);
+                $panel.find('.ptk-nl-ai-src')[0].focus({ preventScroll: true });
+            } else {
+                shrinkOut($panel[0], 160, function () {
+                    $panel.prop('hidden', true);
+                });
+            }
+        });
+
+        $(document).on('input change', '.ptk-nl-ai-src, .ptk-nl-ai-kind input', function () {
+            refreshAiPrompt($(this).closest('.ptk-nl-ai-panel'));
+        });
+
+        $(document).on('click', '.ptk-nl-ai-copy', function (e) {
+            e.preventDefault();
+            var $panel = $(this).closest('.ptk-nl-ai-panel');
+            var $msg = $panel.find('.ptk-nl-ai-copy-msg');
+            refreshAiPrompt($panel);
+            if ('email' === aiKind($panel) && !$.trim($panel.find('.ptk-nl-ai-src').val())) {
+                $msg.text('Paste the email in box 1 first.');
+                $panel.find('.ptk-nl-ai-src').trigger('focus');
+                return;
+            }
+            var prompt = $panel.find('.ptk-nl-ai-prompt').val();
+            var $button = $(this);
+            function fallback() {
+                $panel.find('.ptk-nl-ai-see').prop('open', true);
+                $panel.find('.ptk-nl-ai-prompt').trigger('focus').trigger('select');
+                $msg.text('Press Ctrl+C (or ⌘C) to copy it.');
+            }
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(prompt).then(function () {
+                    $button.addClass('is-copied').text('Copied ✓');
+                    $msg.text('Now paste it into your AI.');
+                    setTimeout(function () {
+                        $button.removeClass('is-copied').text('Copy prompt');
+                    }, 2000);
+                }, fallback);
+            } else {
+                fallback();
+            }
+        });
+
+        $(document).on('click', '.ptk-nl-ai-fill', function (e) {
+            e.preventDefault();
+            var $panel = $(this).closest('.ptk-nl-ai-panel');
+            var answer = $panel.find('.ptk-nl-ai-answer').val();
+            var parsed = window.ptkNlAiParse(answer);
+            if (!parsed.body && !parsed.headline) {
+                $panel.find('.ptk-nl-ai-result').empty().append('<p>Paste the AI’s answer in box 3 first.</p>');
+                $panel.find('.ptk-nl-ai-answer').trigger('focus');
+                return;
+            }
+            var $scope = aiScope($panel);
+            var map = aiFieldMap($scope);
+            var wouldReplace = Object.keys(map).some(function (key) {
+                return parsed[key] && $.trim(aiField($scope, map[key]).val() || '') !== '';
+            });
+            $panel.data('ptkAiParsed', parsed);
+            if (wouldReplace) {
+                $panel.find('.ptk-nl-ai-confirm').prop('hidden', false).find('.ptk-nl-ai-replace').trigger('focus');
+                return;
+            }
+            aiApply($panel, parsed);
+        });
+
+        $(document).on('click', '.ptk-nl-ai-replace, .ptk-nl-ai-keep', function (e) {
+            e.preventDefault();
+            var $panel = $(this).closest('.ptk-nl-ai-panel');
+            $panel.find('.ptk-nl-ai-confirm').prop('hidden', true);
+            if ($(this).hasClass('ptk-nl-ai-replace')) {
+                aiApply($panel, $panel.data('ptkAiParsed') || {});
+            } else {
+                $panel.find('.ptk-nl-ai-fill').trigger('focus');
+            }
+        });
+
+        $(document).on('click', '.ptk-nl-ai-add-date', function (e) {
+            e.preventDefault();
+            var $btn = $(this);
+            var ev = $btn.data('ptkAiEvent');
+            var $rows = $('#ptk-nl-blocks > .ptk-nl-block[data-type="events"] [data-rows-for="rows"]').first();
+            if (!ev || !$rows.length) {
+                return;
+            }
+            var already = $rows.children('[data-row]').filter(function () {
+                return $(this).find('[data-field="date"]').val() === ev.date &&
+                    $.trim($(this).find('[data-field="title"]').val()).toLowerCase() === ev.title.toLowerCase();
+            }).length > 0;
+            if (!already) {
+                addRow($rows, { date: ev.date, title: ev.title, desc: '' });
+                sortEventRows(false);
+                serializeAndPreview();
+                updateEventsActionState();
+            }
+            $btn.prop('disabled', true).text(already ? 'Already in Coming up' : 'Added to Coming up ✓');
+            announce(already ? 'That date is already in Coming up.' : 'Added to Coming up.');
+        });
+
+        $(document).on('click', '.ptk-nl-ai-close', function (e) {
+            e.preventDefault();
+            var $wrap = $(this).closest('.ptk-nl-ai');
+            $wrap.find('.ptk-nl-ai-open').first().trigger('click').trigger('focus');
         });
     }
 

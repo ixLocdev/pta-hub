@@ -634,6 +634,19 @@ class PTK_Share_Settings {
             );
         }
 
+        // ---- 4.39.0: help from your own AI (default ON) ----
+        $ai_before = PTK_Newsletter_Builder::ai_help_on();
+        $ai_after  = ! empty( $_POST['ptk_nl_ai_help'] );
+        update_option( PTK_Newsletter_Builder::AI_HELP_OPTION, $ai_after ? 1 : 0 );
+        if ( $ai_before !== $ai_after ) {
+            $notice['messages'][] = array(
+                'ok',
+                $ai_after
+                    ? 'Stories now offer “Get help from your AI.”'
+                    : 'Stories no longer offer “Get help from your AI.”',
+            );
+        }
+
         $linked_before = (bool) get_option( PTK_Newsletter_Linked_Post::OPTION, false );
         $linked_after  = ! empty( $_POST['ptk_newsletters_linked_post'] );
         update_option( PTK_Newsletter_Linked_Post::OPTION, $linked_after ? 1 : 0 );
@@ -975,6 +988,15 @@ class PTK_Share_Settings {
                 <?php if ( get_option( PTK_Newsletter_News_Listing::OPTION, false ) && get_option( PTK_Newsletter_Linked_Post::OPTION, false ) ) : ?>
                     <p class="description"><strong>Heads up:</strong> with both of these on, a newsletter can show up twice in your news list &mdash; once as itself, once as the short linked post.</p>
                 <?php endif; ?>
+
+                <h2>Help from your own AI</h2>
+                <p>
+                    <label for="ptk-nl-ai-help">
+                        <input type="checkbox" id="ptk-nl-ai-help" name="ptk_nl_ai_help" value="1"<?php checked( PTK_Newsletter_Builder::ai_help_on() ); ?>>
+                        Offer &#8220;Get help from your AI&#8221; on stories
+                    </label>
+                </p>
+                <p class="description">Volunteers can turn a messy email or a flyer into a story with the ChatGPT, Claude or Grok they already use. This site never sends anything to an AI: it gives them a prompt to copy, and they paste the answer back. No account or key is needed here.</p>
 
                 <h2>Contact email</h2>
                 <p>
