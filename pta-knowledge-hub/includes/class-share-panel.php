@@ -500,6 +500,28 @@ class PTK_Share_Panel {
     }
 
     /**
+     * 4.40.0: where "Copy & open Facebook" goes. Facebook lets no website
+     * fill in a post's words, so the button copies them and opens either
+     * the PTA's own group (set in Newsletter settings), where the volunteer
+     * pastes, or Facebook's share window for the newsletter link (its
+     * preview card included). '' when there is no link to share yet.
+     *
+     * @param string $permalink The published newsletter's address.
+     * @return string
+     */
+    public static function facebook_open_url( $permalink ) {
+        $group = self::facebook_url();
+        if ( '' !== $group ) {
+            return $group;
+        }
+        $permalink = trim( (string) $permalink );
+        if ( '' === $permalink || ! preg_match( '#^https?://#i', $permalink ) ) {
+            return '';
+        }
+        return 'https://www.facebook.com/sharer/sharer.php?u=' . rawurlencode( $permalink );
+    }
+
+    /**
      * Render the panel. Called by PTK_Newsletter_Builder::render_page()
      * OUTSIDE #ptk-nl-form, only for an existing, validated newsletter.
      *
@@ -582,8 +604,8 @@ class PTK_Share_Panel {
                         <?php if ( ( 'facebook' === $channel || 'whatsapp' === $channel ) && '' !== $full_url_for_mirrors ) : ?>
                             <a class="button" href="<?php echo esc_url( $full_url_for_mirrors ); ?>" download data-share-save-picture-mirror>Save the picture</a>
                         <?php endif; ?>
-                        <?php if ( 'facebook' === $channel && $published && '' !== self::facebook_url() ) : ?>
-                            <a class="button" href="<?php echo esc_url( self::facebook_url() ); ?>" target="_blank" rel="noopener noreferrer">Open your Facebook group</a>
+                        <?php if ( 'facebook' === $channel && '' !== self::facebook_open_url( $ctx['opts']['url'] ) ) : ?>
+                            <a class="button" data-share-copy-open href="<?php echo esc_url( self::facebook_open_url( $ctx['opts']['url'] ) ); ?>" target="_blank" rel="noopener noreferrer"><?php echo '' !== self::facebook_url() ? 'Copy &amp; open your Facebook group' : 'Copy &amp; open Facebook'; ?></a>
                         <?php endif; ?>
                         <?php if ( 'whatsapp' === $channel && $published ) : ?>
                             <a class="button" data-share-whatsapp href="<?php /* esc_attr, NOT esc_url: esc_url strips %0A and would glue the lines together. We build this URL ourselves: fixed https scheme, rawurlencoded text. */ echo esc_attr( self::whatsapp_url( $caption['text'] ) ); ?>" target="_blank" rel="noopener noreferrer">Open in WhatsApp</a>

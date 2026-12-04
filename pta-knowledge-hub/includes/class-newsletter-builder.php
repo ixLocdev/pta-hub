@@ -67,6 +67,18 @@ class PTK_Newsletter_Builder {
         return (bool) get_option( self::AI_HELP_OPTION, 1 );
     }
 
+    /**
+     * 4.40.0: Bold / Link / Bullets above a story box. The buttons write the
+     * plain marks 4.39.1 renders (newsletter-format.js); typing them still works.
+     */
+    private static function format_bar() {
+        return '<div class="ptk-nl-fmt" role="toolbar" aria-label="Format this text">'
+            . '<button type="button" class="ptk-nl-fmt-btn" data-fmt="bold" title="Bold (Ctrl+B)"><strong>B</strong><span class="screen-reader-text"> Bold</span></button>'
+            . '<button type="button" class="ptk-nl-fmt-btn" data-fmt="link" title="Link (Ctrl+K)">Link</button>'
+            . '<button type="button" class="ptk-nl-fmt-btn" data-fmt="bullets" title="Bulleted list">&#8226; List</button>'
+            . '</div>';
+    }
+
     /** The link that opens the helper panel (built by newsletter-builder.js), or '' when the school turned it off. */
     private static function ai_help_link() {
         if ( ! self::ai_help_on() ) {
@@ -928,6 +940,15 @@ class PTK_Newsletter_Builder {
             true
         );
 
+        // 4.40.0: Bold / Link / Bullets buttons -- the pure text part.
+        wp_enqueue_script(
+            'ptk-newsletter-format',
+            PTK_PLUGIN_URL . 'assets/js/newsletter-format.js',
+            array(),
+            PTK_VERSION,
+            true
+        );
+
         // 4.39.0: "Get help from your AI" -- the prompt and the answer reader.
         wp_enqueue_script(
             'ptk-newsletter-ai-help',
@@ -977,7 +998,7 @@ class PTK_Newsletter_Builder {
             // into it (initFocalPickers()). jquery-ui-sortable is no longer
             // needed (round 6: replaced by ptk-newsletter-reorder's
             // pointer-events drag, which also adds touch + keyboard support).
-            array( 'jquery', 'media-upload', 'ptk-focal-point-picker', 'ptk-newsletter-validate', 'ptk-newsletter-summary', 'ptk-newsletter-ai-help', 'ptk-newsletter-counter', 'ptk-newsletter-reorder' ),
+            array( 'jquery', 'media-upload', 'ptk-focal-point-picker', 'ptk-newsletter-validate', 'ptk-newsletter-summary', 'ptk-newsletter-ai-help', 'ptk-newsletter-format', 'ptk-newsletter-counter', 'ptk-newsletter-reorder' ),
             PTK_VERSION,
             true
         );
@@ -2090,6 +2111,7 @@ class PTK_Newsletter_Builder {
                 </div>
                 <div class="ptk-nl-field-group">
                     <label for="ptk-nl-announcement-text"><?php echo self::fl( 'announcement', 'text', 'Text' ); ?></label>
+                    <?php echo self::format_bar(); // phpcs:ignore WordPress.Security.EscapeOutput -- static markup. ?>
                     <textarea id="ptk-nl-announcement-text" data-field="text" placeholder="Twelve classes for grades K&#8211;5, Tuesdays and Wednesdays, 3 to 4 PM." rows="3" aria-describedby="ptk-nl-announcement-text-hint"><?php echo esc_textarea( isset( $data['text'] ) ? $data['text'] : '' ); ?></textarea>
                     <p class="description" id="ptk-nl-announcement-text-hint">A sentence or two with the details. About 90 characters.</p>
                 </div>
@@ -2208,8 +2230,9 @@ class PTK_Newsletter_Builder {
                 </div>
                 <div class="ptk-nl-field-group">
                     <label for="ptk-nl-featured-body"><?php echo self::fl( 'featured', 'body', 'Story' ); ?></label>
+                    <?php echo self::format_bar(); // phpcs:ignore WordPress.Security.EscapeOutput -- static markup. ?>
                     <textarea id="ptk-nl-featured-body" data-field="body" rows="4" aria-describedby="ptk-nl-featured-body-hint"><?php echo esc_textarea( isset( $data['body'] ) ? $data['body'] : '' ); ?></textarea>
-                    <p class="description" id="ptk-nl-featured-body-hint">A paragraph or two. Leave a blank line between paragraphs, start a line with &#8220;- &#8221; for a bullet. Web and email addresses become links.</p>
+                    <p class="description" id="ptk-nl-featured-body-hint">A paragraph or two. A blank line starts a new paragraph; web and email addresses become links.</p>
                 </div>
                 <div class="ptk-nl-field-group ptk-nl-image-group" data-image-group>
                     <label><?php echo self::fl( 'featured', 'image', 'Image' ); ?></label>
@@ -2285,8 +2308,9 @@ class PTK_Newsletter_Builder {
                         </div>
                         <div class="ptk-nl-field-group">
                             <label><?php echo self::fl( 'story_cards', 'body', 'Story' ); ?></label>
+                            <?php echo self::format_bar(); // phpcs:ignore WordPress.Security.EscapeOutput -- static markup. ?>
                             <textarea data-field="body" rows="3"></textarea>
-                            <p class="description">A paragraph or two. Leave a blank line between paragraphs, start a line with &#8220;- &#8221; for a bullet. Web and email addresses become links.</p>
+                            <p class="description">A paragraph or two. A blank line starts a new paragraph; web and email addresses become links.</p>
                         </div>
                         <div class="ptk-nl-field-group ptk-nl-image-group" data-image-group>
                             <label><?php echo self::fl( 'story_cards', 'image', 'Image' ); ?></label>
@@ -2351,6 +2375,7 @@ class PTK_Newsletter_Builder {
                         </div>
                         <div class="ptk-nl-field-group">
                             <label><?php echo self::fl( 'quick_notes', 'body', 'Text' ); ?></label>
+                            <?php echo self::format_bar(); // phpcs:ignore WordPress.Security.EscapeOutput -- static markup. ?>
                             <textarea data-field="body" placeholder="This week&#8217;s menus are always on the site." rows="2"></textarea>
                             <p class="description">A sentence or two.</p>
                         </div>

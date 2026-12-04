@@ -2161,3 +2161,47 @@ body.ptk-hub-look .ptk-nl-wizard .button.is-copied,
 .ptk-nl-ai-confirm p { flex-basis: 100%; margin: 0; font-size: 15px; }
 .ptk-nl-ai-result p { margin: 10px 0 0; font-size: 15px; color: #1e5a2f; }
 .ptk-nl-ai-result .button { margin-top: 10px; }
+
+/* ── 4.40.0 Bold / Link / Bullets above the story boxes ──
+   A quiet row joined to the top of its box: one full border around the
+   row, the box below keeps its own. Teal is the one action color. */
+.ptk-nl-fmt {
+    display: flex;
+    gap: 4px;
+    margin: 0 0 6px;
+}
+.ptk-nl-fmt-btn {
+    min-width: 36px;
+    min-height: 32px;
+    padding: 0 10px;
+    border: 1px solid #c3cbc7;
+    border-radius: 6px;
+    background: #ffffff;
+    color: #1f2937;
+    font: inherit;
+    font-size: 14px;
+    line-height: 1;
+    cursor: pointer;
+}
+.ptk-nl-fmt-btn strong { font-weight: 700; font-size: 15px; }
+.ptk-nl-fmt-btn:hover { border-color: var(--ptk-primary, #356F8A); color: var(--ptk-primary, #356F8A); }
+.ptk-nl-fmt-btn:focus-visible { outline: 2px solid var(--ptk-primary, #356F8A); outline-offset: 2px; }
+.ptk-nl-fmt-btn[aria-expanded="true"] { border-color: var(--ptk-primary, #356F8A); background: #eef5f7; color: var(--ptk-primary, #356F8A); }
+.ptk-nl-fmt-linkbox {
+    box-sizing: border-box;
+    max-width: 560px; /* the story box's own width */
+    margin: 0 0 8px;
+    padding: 10px 12px;
+    border: 1px solid #c3cbc7;
+    border-radius: 8px;
+    background: #f7f9f8;
+}
+.ptk-nl-fmt-linkbox label { display: block; margin: 0 0 6px; font-weight: 600; font-size: 14px; color: #1f2937; }
+.ptk-nl-fmt-linkrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.ptk-nl-fmt-linkrow input { flex: 1 1 220px; min-width: 0; }
+.ptk-nl-fmt-linkmsg { margin: 6px 0 0; font-size: 14px; color: #b42318; }
+.ptk-nl-fmt-linkmsg:empty { display: none; }
+@media (max-width: 782px) {
+    .ptk-nl-fmt-btn { min-width: 44px; min-height: 44px; }
+    .ptk-nl-fmt-linkrow input { font-size: 16px; }
+}

@@ -224,6 +224,17 @@
             navigator.sendBeacon(ptkNlShare.ajaxUrl, form);
         });
 
+        // 4.40.0: copy the words, and let the link open Facebook in a new
+        // tab as links do (no window.open, so no pop-up blocker). The copy
+        // starts inside the same click, which is what the clipboard needs.
+        $section.on('click', '[data-share-copy-open]', function () {
+            copyText($text.val(), $text).then(function () {
+                setStatus('Copied. Paste it into Facebook.', true);
+            }, function () {
+                setStatus('Facebook opened. Come back, copy the words above, and paste them there.', true);
+            });
+        });
+
         $section.on('click', '[data-share-copy]', function (e) {
             e.preventDefault();
             copyText($text.val(), $text).then(function () {

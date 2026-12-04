@@ -161,6 +161,10 @@ class PTK_Share_Page {
             $wa_href = '';
         }
 
+        // 4.40.0: Facebook can't be handed the words, so this copies them and
+        // opens the group (or Facebook's share window for the link).
+        $fb_href = PTK_Share_Panel::facebook_open_url( $opts['url'] );
+
         status_header( 200 );
         nocache_headers();
         header( 'Content-Type: text/html; charset=' . get_bloginfo( 'charset' ) );
@@ -212,6 +216,10 @@ class PTK_Share_Page {
         <p class="ptk-sp-rule"><span>§ Instagram</span></p>
         <h2 class="ptk-sp-h2" id="ptk-sp-instagram">Instagram caption</h2>
         <div class="ptk-sp-text" data-sp-text><?php echo esc_html( $instagram['text'] ); ?></div>
+        <?php if ( $square ) : // 4.40.0: shown by share-page.js only where the phone can share a picture. ?>
+            <button type="button" class="ptk-sp-button" data-sp-share-picture data-src="<?php echo esc_url( $square['url'] ); ?>" hidden>Copy caption &amp; share picture</button>
+            <p class="ptk-sp-help" data-sp-share-help hidden>Your phone asks where to send the picture: pick <strong>Instagram</strong>, then paste the caption.</p>
+        <?php endif; ?>
         <button type="button" class="ptk-sp-button" data-sp-copy>Copy Instagram caption</button>
         <p class="ptk-sp-status" data-sp-status role="status" aria-live="polite"></p>
     </section>
@@ -221,7 +229,10 @@ class PTK_Share_Page {
         <h2 class="ptk-sp-h2" id="ptk-sp-facebook">Facebook post</h2>
         <?php if ( $square ) : ?><p class="ptk-sp-tip">Post the share picture with this text — picture posts get noticed more in groups.</p><?php endif; ?>
         <div class="ptk-sp-text" data-sp-text><?php echo esc_html( $facebook['text'] ); ?></div>
-        <button type="button" class="ptk-sp-button" data-sp-copy>Copy Facebook post</button>
+        <?php if ( '' !== $fb_href ) : ?>
+            <a class="ptk-sp-button" data-sp-copy-open href="<?php echo esc_url( $fb_href ); ?>" target="_blank" rel="noopener noreferrer">Copy &amp; open Facebook</a>
+        <?php endif; ?>
+        <button type="button" class="ptk-sp-button<?php echo '' !== $fb_href ? ' ptk-sp-button--quiet' : ''; ?>" data-sp-copy>Copy Facebook post</button>
         <p class="ptk-sp-status" data-sp-status role="status" aria-live="polite"></p>
     </section>
 

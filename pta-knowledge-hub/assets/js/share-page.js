@@ -82,6 +82,61 @@
         fallback(node, status);
     }
 
+    /**
+     * 4.40.0: "Copy caption & share picture". A website can't open Instagram
+     * with a post ready, but a phone's share menu can carry the picture
+     * there. The picture is fetched up front so the tap can open the menu
+     * at once (it must happen inside the tap), and the button only shows
+     * where the phone says it can share a picture file.
+     */
+    function bindSharePicture(channel) {
+        var button = channel.querySelector('[data-sp-share-picture]');
+        var help = channel.querySelector('[data-sp-share-help]');
+        var text = channel.querySelector('[data-sp-text]');
+        var status = channel.querySelector('[data-sp-status]');
+        if (!button || !text || !navigator.share || !navigator.canShare || !window.fetch || !window.File) {
+            return;
+        }
+        var src = button.getAttribute('data-src');
+        if (!src) {
+            return;
+        }
+        window.fetch(src, { credentials: 'same-origin' }).then(function (res) {
+            return res.ok ? res.blob() : null;
+        }).then(function (blob) {
+            if (!blob) {
+                return;
+            }
+            var type = blob.type || 'image/png';
+            var name = 'newsletter-picture.' + (type.indexOf('jpeg') !== -1 ? 'jpg' : 'png');
+            var file = new File([blob], name, { type: type });
+            if (!navigator.canShare({ files: [file] })) {
+                return;
+            }
+            button.hidden = false;
+            if (help) {
+                help.hidden = false;
+            }
+            button.addEventListener('click', function () {
+                var words = text.textContent || '';
+                // Both start inside the tap: the copy first, then the menu.
+                if (navigator.clipboard && window.isSecureContext && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(words).then(function () {}, function () {});
+                }
+                navigator.share({ files: [file] }).then(function () {
+                    say(status, 'Now paste the caption in Instagram.');
+                }, function (err) {
+                    if (err && 'AbortError' === err.name) {
+                        return; // they closed the menu
+                    }
+                    say(status, 'That didn’t work. Save the picture above and copy the caption instead.');
+                });
+            });
+        }).catch(function () {
+            // Leave the button hidden: saving the picture still works.
+        });
+    }
+
     function boot() {
         var channels = document.querySelectorAll('[data-sp-channel]');
         Array.prototype.forEach.call(channels, function (channel) {
@@ -94,6 +149,14 @@
             button.addEventListener('click', function () {
                 copy(text, status);
             });
+            // 4.40.0: "Copy & open Facebook" copies, then the link opens Facebook.
+            var open = channel.querySelector('[data-sp-copy-open]');
+            if (open) {
+                open.addEventListener('click', function () {
+                    copy(text, status);
+                });
+            }
+            bindSharePicture(channel);
         });
     }
 

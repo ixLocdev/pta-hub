@@ -270,6 +270,7 @@
         safeBoot(bindEventSort);
         safeBoot(bindCollapsibleRows);
         safeBoot(bindAiHelp);
+        safeBoot(bindFormatBar);
         // Added in 4.2.0, fenced off the same way.
         safeBoot(openFilledDisclosures);
         // Added in 4.4.0 (round 3): an existing "crop" photo shows its
@@ -1794,6 +1795,161 @@
             );
         }
         announce(parsed.ok ? 'Story filled in.' : 'Answer added to the story box.');
+    }
+
+    /* ------------------------------------------------------------------
+     * 4.40.0: Bold / Link / Bullets above the story boxes. The text work is
+     * ptkNlFormat() (newsletter-format.js); this only wires it to the page.
+     * ------------------------------------------------------------------ */
+
+    function fmtBox($bar) {
+        return $bar.nextAll('textarea').first();
+    }
+
+    /**
+     * Put the new text in through the browser's own editing, so Ctrl+Z
+     * still undoes a button press; fall back to setting the value.
+     */
+    function fmtApply($ta, res) {
+        var ta = $ta[0];
+        if (!res || !ta) {
+            return;
+        }
+        ta.focus();
+        var done = false;
+        try {
+            ta.setSelectionRange(0, ta.value.length);
+            done = document.execCommand && document.execCommand('insertText', false, res.value);
+        } catch (e) {
+            done = false;
+        }
+        if (!done || ta.value !== res.value) {
+            ta.value = res.value;
+            $ta.trigger('input');
+        }
+        ta.setSelectionRange(res.start, res.end);
+    }
+
+    function fmtCloseLink($group, refocus) {
+        var $box = $group.find('.ptk-nl-fmt-linkbox');
+        if (!$box.length) {
+            return;
+        }
+        var $ta = fmtBox($group.find('.ptk-nl-fmt'));
+        $box.remove();
+        $group.find('[data-fmt="link"]').attr('aria-expanded', 'false');
+        if (refocus && $ta.length) {
+            $ta[0].focus();
+        }
+    }
+
+    function fmtOpenLink($bar) {
+        var $group = $bar.parent();
+        var $ta = fmtBox($bar);
+        if (!$ta.length) {
+            return;
+        }
+        fmtCloseLink($group, false);
+        var ta = $ta[0];
+        var sel = { start: ta.selectionStart, end: ta.selectionEnd };
+        var id = 'ptk-nl-fmt-link-' + Date.now();
+        var $box = $(
+            '<div class="ptk-nl-fmt-linkbox">' +
+                '<label></label>' +
+                '<div class="ptk-nl-fmt-linkrow">' +
+                    '<input type="text" inputmode="url" autocomplete="off" spellcheck="false">' +
+                    '<button type="button" class="button button-primary ptk-nl-fmt-linkadd">Add link</button>' +
+                    '<button type="button" class="button-link ptk-nl-fmt-linkcancel">Cancel</button>' +
+                '</div>' +
+                '<p class="ptk-nl-fmt-linkmsg" role="alert"></p>' +
+            '</div>'
+        );
+        var words = ta.value.slice(sel.start, sel.end).trim();
+        $box.find('label').attr('for', id).text(words
+            ? 'Web or email address for “' + (words.length > 40 ? words.slice(0, 40) + '…' : words) + '”'
+            : 'Web or email address');
+        $box.find('input').attr('id', id);
+        $box.data('ptkSel', sel);
+        $bar.after($box);
+        $bar.find('[data-fmt="link"]').attr('aria-expanded', 'true');
+        $box.find('input')[0].focus();
+    }
+
+    function fmtAddLink($box) {
+        var $group = $box.parent();
+        var $ta = fmtBox($group.find('.ptk-nl-fmt'));
+        var sel = $box.data('ptkSel') || { start: 0, end: 0 };
+        var addr = $box.find('input').val();
+        var res = window.ptkNlFormat('link', $ta.val(), sel.start, sel.end, addr);
+        if (!res) {
+            $box.find('.ptk-nl-fmt-linkmsg').text('That doesn’t look like a web or email address. Try one like www.example.org or name@example.org.');
+            $box.find('input')[0].focus();
+            return;
+        }
+        fmtCloseLink($group, false);
+        fmtApply($ta, res);
+        announce('Link added.');
+    }
+
+    function bindFormatBar() {
+        if (typeof window.ptkNlFormat !== 'function') {
+            $('.ptk-nl-fmt').remove();
+            return;
+        }
+
+        // mousedown would move focus out of the box and lose the selection.
+        $(document).on('mousedown', '.ptk-nl-fmt-btn', function (e) {
+            e.preventDefault();
+        });
+
+        $(document).on('click', '.ptk-nl-fmt-btn', function () {
+            var $bar = $(this).closest('.ptk-nl-fmt');
+            var kind = $(this).data('fmt');
+            var $ta = fmtBox($bar);
+            if (!$ta.length) {
+                return;
+            }
+            if ('link' === kind) {
+                if ('true' === $(this).attr('aria-expanded')) {
+                    fmtCloseLink($bar.parent(), true);
+                } else {
+                    fmtOpenLink($bar);
+                }
+                return;
+            }
+            var ta = $ta[0];
+            fmtApply($ta, window.ptkNlFormat(kind, ta.value, ta.selectionStart, ta.selectionEnd));
+        });
+
+        $(document).on('click', '.ptk-nl-fmt-linkadd', function () {
+            fmtAddLink($(this).closest('.ptk-nl-fmt-linkbox'));
+        });
+        $(document).on('click', '.ptk-nl-fmt-linkcancel', function () {
+            fmtCloseLink($(this).closest('.ptk-nl-fmt-linkbox').parent(), true);
+        });
+        $(document).on('keydown', '.ptk-nl-fmt-linkbox input', function (e) {
+            if ('Enter' === e.key) {
+                e.preventDefault(); // never submit the whole newsletter form
+                fmtAddLink($(this).closest('.ptk-nl-fmt-linkbox'));
+            } else if ('Escape' === e.key) {
+                e.preventDefault();
+                fmtCloseLink($(this).closest('.ptk-nl-fmt-linkbox').parent(), true);
+            }
+        });
+
+        // Ctrl/Cmd+B and Ctrl/Cmd+K in a box that has the buttons.
+        $(document).on('keydown', '.ptk-nl-fmt ~ textarea', function (e) {
+            if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) {
+                return;
+            }
+            var key = String(e.key || '').toLowerCase();
+            if ('b' !== key && 'k' !== key) {
+                return;
+            }
+            e.preventDefault();
+            var $bar = $(this).prevAll('.ptk-nl-fmt').first();
+            $bar.find('[data-fmt="' + ('b' === key ? 'bold' : 'link') + '"]').trigger('click');
+        });
     }
 
     function bindAiHelp() {

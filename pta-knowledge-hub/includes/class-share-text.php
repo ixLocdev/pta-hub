@@ -132,16 +132,15 @@ class PTK_Share_Text {
 
     const WHATSAPP_MAX = 400;
 
-    /** "Also in this issue" lines, stories first then quick notes. #040's own post had six. */
-    const ALSO_LINES_MAX = 8;
+    /** "Also inside" lines on Facebook (4.40.0 teaser): enough to tempt, not the whole issue. */
+    const ALSO_LINES_MAX = 4;
 
     /**
      * Build the three ready-to-paste captions for a newsletter.
      *
      * $opts carries: url, issue, date, school_name, today ('YYYY-MM-DD').
-     * `today` drives the upcoming-events filter -- the blocks hold every
-     * event row including past ones, so without a clock every post would
-     * list events that already happened.
+     * (4.40.0: no caption lists events any more, so `today` is unused here;
+     * it stays in the contract because callers and the caption hash pass it.)
      *
      * @return array{facebook:string,instagram:string,whatsapp:string}
      */
@@ -158,31 +157,22 @@ class PTK_Share_Text {
 
         $issue  = isset( $opts['issue'] ) ? $opts['issue'] : '';
         $url    = isset( $opts['url'] ) ? (string) $opts['url'] : '';
-        $today  = isset( $opts['today'] ) ? (string) $opts['today'] : '';
 
         $featured   = isset( $by_type['featured'] ) ? $by_type['featured'] : array();
         $announce   = isset( $by_type['announcement'] ) ? $by_type['announcement'] : array();
-        $events     = isset( $by_type['events']['rows'] ) && is_array( $by_type['events']['rows'] ) ? $by_type['events']['rows'] : array();
         $cards      = isset( $by_type['story_cards']['cards'] ) && is_array( $by_type['story_cards']['cards'] ) ? $by_type['story_cards']['cards'] : array();
         $notes      = isset( $by_type['quick_notes']['items'] ) && is_array( $by_type['quick_notes']['items'] ) ? $by_type['quick_notes']['items'] : array();
-        $footer     = isset( $by_type['footer'] ) ? $by_type['footer'] : array();
 
         $opening = '' !== (string) $issue
             ? 'PTA Newsletter #' . self::issue_label( $issue ) . ' is out.'
             : 'A new PTA newsletter is out.';
 
         $featured_headline = self::html_to_text( isset( $featured['headline'] ) ? $featured['headline'] : '' );
-        $featured_body     = self::html_to_text( isset( $featured['body'] ) ? $featured['body'] : '' );
-        $featured_lines    = array_filter( array( $featured_headline, $featured_body ), 'strlen' );
-        $featured_para     = implode( "\n", $featured_lines );
 
         $announce_headline = self::html_to_text( isset( $announce['headline'] ) ? $announce['headline'] : '' );
         $announce_text     = self::html_to_text( isset( $announce['text'] ) ? $announce['text'] : '' );
         // Un-resaved 4.1.x meta still calls the when line "pill".
         $announce_when     = self::html_to_text( isset( $announce['when'] ) ? $announce['when'] : ( isset( $announce['pill'] ) ? $announce['pill'] : '' ) );
-        // Headline, text, when. With no headline (an old announcement) the
-        // text leads and the when line still follows it.
-        $announce_para     = implode( "\n", array_filter( array( $announce_headline, $announce_text, $announce_when ), 'strlen' ) );
 
         $story_lines = array();
         foreach ( array_merge( $cards, $notes ) as $item ) {
@@ -190,47 +180,10 @@ class PTK_Share_Text {
             $line = self::story_line( is_array( $item ) ? $item : array() );
             if ( '' !== $line ) { $story_lines[] = $line; }
         }
-        $story_lines = array_slice( $story_lines, 0, self::ALSO_LINES_MAX );
-        $cards_block = '';
-        if ( ! empty( $story_lines ) ) {
-            $cards_block = "Also in this issue:\n" . implode( "\n", $story_lines );
-        }
 
-        $upcoming = array();
-        foreach ( $events as $row ) {
-            if ( ! is_array( $row ) || empty( $row['date'] ) ) { continue; }
-            if ( '' !== $today && strcmp( (string) $row['date'], $today ) < 0 ) { continue; }
-            $upcoming[] = $row;
-        }
-        $events_block = '';
-        if ( ! empty( $upcoming ) ) {
-            $lines = array();
-            foreach ( $upcoming as $row ) {
-                $lines[] = self::event_line( $row );
-            }
-            $events_block = "Upcoming events:\n" . implode( "\n", $lines );
-        }
-
-        $footer_links = isset( $footer['links'] ) && is_array( $footer['links'] ) ? $footer['links'] : array();
-        $footer_block = '';
-        if ( ! empty( $footer_links ) ) {
-            $lines = array();
-            foreach ( $footer_links as $link ) {
-                if ( ! is_array( $link ) || empty( $link['label'] ) || empty( $link['url'] ) ) { continue; }
-                $lines[] = self::html_to_text( $link['label'] ) . ': ' . trim( (string) $link['url'] );
-            }
-            if ( ! empty( $lines ) ) {
-                $footer_block = implode( "\n", $lines );
-            }
-        }
-
-        $fb_sections = array( $opening );
-        foreach ( array( $featured_para, $announce_para, $cards_block, $events_block, $url, $footer_block ) as $section ) {
-            if ( '' !== trim( (string) $section ) ) { $fb_sections[] = $section; }
-        }
-        $facebook = implode( "\n\n", $fb_sections );
-
-        $facebook = self::strip_emoji( $facebook );
+        $facebook = self::strip_emoji( self::generate_facebook(
+            $opening, $featured_headline, $announce_headline, $announce_text, $announce_when, $story_lines, $url
+        ) );
 
         return array(
             'facebook'  => $facebook,
@@ -239,22 +192,42 @@ class PTK_Share_Text {
         );
     }
 
-    /** One "Upcoming events" line for an event row. */
-    private static function event_line( $row ) {
-        $title = self::html_to_text( isset( $row['title'] ) ? $row['title'] : '' );
-        $date  = isset( $row['date'] ) ? (string) $row['date'] : '';
-        $pretty = self::pretty_date( $date );
-        if ( '' === $title ) {
-            return '- ' . $pretty;
+    /**
+     * 4.40.0: a teaser that sends people to the newsletter, not the
+     * newsletter itself (Lucas: "drive people back to the website post, and
+     * not spill all the beans"). The one lead line, the link high up where
+     * Facebook shows it before "See more", then a few headlines to tempt.
+     * No story bodies, announcement details, events or footer links.
+     */
+    private static function generate_facebook( $opening, $featured_headline, $announce_headline, $announce_text, $announce_when, array $story_lines, $url ) {
+        // The time-sensitive announcement leads (same rule as Instagram and
+        // WhatsApp); with no headline its first sentence stands in.
+        $also = $story_lines;
+        if ( '' !== $announce_headline || '' !== $announce_text ) {
+            $lead = '' !== $announce_headline ? $announce_headline : self::truncate( self::first_sentence( $announce_text ) );
+            if ( '' !== $announce_when ) {
+                $lead .= "\n" . $announce_when;
+            }
+            if ( '' !== $featured_headline ) {
+                array_unshift( $also, self::truncate( $featured_headline ) );
+            }
+        } else {
+            $lead = $featured_headline;
         }
-        return '' === $pretty ? ( '- ' . $title ) : ( '- ' . $pretty . ': ' . $title );
-    }
 
-    /** 'YYYY-MM-DD' -> 'September 20', or '' if unparseable. */
-    private static function pretty_date( $date ) {
-        $d = \DateTime::createFromFormat( 'Y-m-d', (string) $date );
-        if ( ! $d ) { return ''; }
-        return $d->format( 'F j' );
+        $parts = array( $opening );
+        if ( '' !== trim( $lead ) ) {
+            $parts[] = $lead;
+        }
+        if ( '' !== $url ) {
+            $parts[] = 'Read it here: ' . $url;
+        }
+        if ( ! empty( $also ) ) {
+            $shown = array_slice( $also, 0, self::ALSO_LINES_MAX );
+            $more  = count( $also ) > count( $shown );
+            $parts[] = "Also inside:\n- " . implode( "\n- ", $shown ) . ( $more ? "\n- and more" : '' );
+        }
+        return implode( "\n\n", $parts );
     }
 
     /**

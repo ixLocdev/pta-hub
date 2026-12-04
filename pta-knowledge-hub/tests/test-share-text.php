@@ -130,10 +130,12 @@ ptk_test_ok( substr_count( $fb, $book_line ) === 1, 'facebook: book fair card co
 
 ptk_test_ok( substr_count( $fb, $opts['url'] ) === 1, 'facebook: url appears exactly once' );
 
-ptk_test_ok( strpos( $fb, 'Fall Festival' ) !== false, 'facebook: future event is included' );
-ptk_test_ok( strpos( $fb, 'Past Bake Sale' ) === false, 'facebook: past event is excluded' );
+// 4.40.0: Facebook is a teaser that sends people to the newsletter.
+ptk_test_ok( strpos( $fb, 'Fall Festival' ) === false && strpos( $fb, 'Past Bake Sale' ) === false, 'facebook teaser: no events list' );
+ptk_test_ok( strpos( $fb, 'Bring a blanket' ) === false, 'facebook teaser: no story bodies' );
+ptk_test_ok( strpos( $fb, 'Read it here: ' . $opts['url'] ) !== false && strpos( $fb, 'Read it here' ) < strpos( $fb, 'Also inside:' ), 'facebook teaser: the link comes before the also-lines' );
 
-ptk_test_ok( strpos( $fb, 'Volunteer' ) !== false && strpos( $fb, 'https://x.test/volunteer' ) !== false, 'facebook: footer link is present as label and url' );
+ptk_test_ok( strpos( $fb, 'https://x.test/volunteer' ) === false, 'facebook teaser: no footer links' );
 
 foreach ( array( 'facebook' => $fb, 'instagram' => $ig, 'whatsapp' => $wa ) as $label => $text ) {
     ptk_test_ok( preg_match( '/[\x{1F300}-\x{1FAFF}\x{2600}-\x{27BF}]/u', $text ) === 0, "$label: no emoji" );
@@ -168,8 +170,7 @@ $ent = PTK_Share_Text::generate(
 );
 ptk_test_ok( strpos( $ent['facebook'], '&ndash;' ) === false, 'featured headline decodes entities' );
 ptk_test_ok( strpos( $ent['facebook'], '&nbsp;' ) === false, 'featured headline decodes nbsp' );
-ptk_test_ok( strpos( $ent['facebook'], 'Car Wash & Mum Pickup' ) !== false, 'event title decodes entities' );
-ptk_test_ok( strpos( $ent['facebook'], 'Join & Renew' ) !== false, 'footer label decodes entities' );
+ptk_test_ok( strpos( $ent['facebook'], 'Grades K–5 start September 22.' ) !== false, 'facebook: the decoded headline leads' );
 ptk_test_ok( strpos( $ent['instagram'], '&ndash;' ) === false, 'instagram decodes entities too' );
 ptk_test_ok( strpos( $ent['whatsapp'], '&ndash;' ) === false, 'whatsapp decodes entities too' );
 
@@ -181,7 +182,7 @@ $named = PTK_Share_Text::generate(
     array( 'url' => 'https://x.test/n', 'issue' => 'Winter', 'date' => '2026-01-05', 'school_name' => 'NE PTA', 'today' => '2026-01-05' )
 );
 ptk_test_ok( strpos( $named['facebook'], 'PTA Newsletter #Winter is out.' ) === 0, 'a non-numeric issue is left alone' );
-ptk_test_ok( mb_strlen( $ent['instagram'] ) < mb_strlen( $ent['facebook'] ), 'instagram is shorter than facebook' );
+ptk_test_ok( mb_strlen( $fb ) < 500, 'facebook teaser stays short' );
 
 // --- 4.2.0: announcement headline + when, quick notes as "also" lines. ------
 $v2 = PTK_Share_Text::generate( array(
@@ -197,11 +198,11 @@ $v2 = PTK_Share_Text::generate( array(
     array( 'type' => 'footer', 'data' => array( 'signoff' => '', 'links' => array() ) ),
 ), array( 'url' => 'https://x.test/n', 'issue' => 41, 'date' => '2026-09-20', 'school_name' => 'NE', 'today' => '2026-09-20' ) );
 $fb2 = $v2['facebook'];
-ptk_test_ok( strpos( $fb2, "ASE registration opens Monday.\nMembers go first.\nCloses Thursday at noon" ) !== false, 'facebook: announcement is headline, text, when' );
+ptk_test_ok( strpos( $fb2, "ASE registration opens Monday.\nCloses Thursday at noon" ) !== false && strpos( $fb2, 'Members go first.' ) === false, 'facebook: announcement is headline and when, not its details' );
 ptk_test_ok( strpos( $fb2, 'Film on the Field moves to Friday, October 16.' ) !== false, 'facebook: story line still there' );
 ptk_test_ok( strpos( $fb2, 'Lunch menu' ) !== false && strpos( $fb2, "This week's menus are on the site." ) !== false, 'facebook: a quick note becomes an also-line via the heading rule' );
 ptk_test_ok( strpos( $fb2, 'Film on the Field' ) < strpos( $fb2, 'Lunch menu' ), 'facebook: stories come before quick notes' );
-ptk_test_ok( substr_count( $fb2, "\nLunch menu" ) === 1, 'facebook: the blank note adds nothing' );
+ptk_test_ok( substr_count( $fb2, "\n- Lunch menu" ) === 1 && false === strpos( $fb2, "- \n" ), 'facebook: the blank note adds nothing' );
 ptk_test_ok( strpos( $v2['instagram'], 'ASE registration opens Monday.' ) !== false, 'instagram: leads with the announcement headline' );
 ptk_test_ok( strpos( $v2['whatsapp'], 'ASE registration opens Monday.' ) !== false, 'whatsapp: with no top story the announcement headline is the middle line' );
 
@@ -237,8 +238,8 @@ $cap = PTK_Share_Text::generate( array(
     array( 'type' => 'story_cards', 'data' => array( 'cards' => $many_cards ) ),
     array( 'type' => 'quick_notes', 'data' => array( 'label' => '', 'items' => $many_notes ) ),
 ), array( 'url' => 'https://x.test/n', 'issue' => 1, 'date' => '2026-06-22', 'school_name' => 'NE', 'today' => '2026-06-22' ) );
-ptk_test_ok( substr_count( $cap['facebook'], 'Card number' ) === 5 && substr_count( $cap['facebook'], 'Note number' ) === 3, 'also-lines cap at 8, cards first' );
-ptk_test_ok( strpos( $cap['facebook'], 'Note number 4' ) === false, 'the ninth line is dropped' );
+ptk_test_ok( substr_count( $cap['facebook'], 'Card number' ) === 4 && substr_count( $cap['facebook'], 'Note number' ) === 0, 'also-lines cap at 4, cards first' );
+ptk_test_ok( false !== strpos( $cap['facebook'], "\n- and more" ), 'more than 4 says "and more"' );
 
 // 4.39.1: plain-typed story formatting never shows its marks in a caption.
 ptk_test_ok( 'Write to the team (fair@school.org) and run a register' === PTK_Share_Text::html_to_text( 'Write to [the team](fair@school.org) and **run** a register' ), 'captions turn [words](link) into "words (link)" and drop ** marks' );

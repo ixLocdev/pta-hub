@@ -192,6 +192,15 @@ body.ptk-sp {
     background: #13244a;
 }
 
+/* 4.40.0: an <a> styled as the button ("Copy & open Facebook"), a quiet
+   second button under a main one, and room between stacked buttons. */
+a.ptk-sp-button { box-sizing: border-box; text-align: center; text-decoration: none; }
+.ptk-sp-button[hidden], .ptk-sp-help[hidden] { display: none; }
+.ptk-sp-button + .ptk-sp-button,
+.ptk-sp-help + .ptk-sp-button { margin-top: 10px; }
+.ptk-sp-button--quiet { background: #ffffff; color: #1a2f5c; border: 1px solid #1a2f5c; }
+.ptk-sp-button--quiet:active { background: #eef1f7; }
+
 .ptk-sp-links {
     display: flex;
     flex-wrap: wrap;
