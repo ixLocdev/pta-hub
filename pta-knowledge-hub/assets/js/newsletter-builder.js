@@ -84,8 +84,139 @@
 
     // Injected into the preview document, not the newsletter HTML — the
     // outline is a builder affordance and never reaches what's published.
+    // 4.38.0: the outline is the Hub's teal and settles onto the section
+    // (180ms) instead of snapping. Blocks written with the class already on
+    // get no transition, so a refresh never flashes it.
     var PREVIEW_STYLE =
-        '.ptk-nl-hi{outline:3px solid #2271b1;outline-offset:-3px;}';
+        '[data-ptk-block]{outline:3px solid transparent;outline-offset:-6px;' +
+        'transition:outline-color .18s ease,outline-offset .18s ease;}' +
+        '.ptk-nl-hi{outline-color:#356F8A;outline-offset:-3px;}' +
+        '@media (prefers-reduced-motion:reduce){[data-ptk-block]{transition:none;}}';
+
+    /* ──────────────────────────────────────────
+     * Motion (4.38.0, motion audit 2026-12-03)
+     *
+     * Motion here is for orientation only: what just appeared, what just
+     * went away, where did I go. One curve family (the 4.36 date sort's),
+     * everything under 300ms except the passive "here it is" tint.
+     * Reduced motion: no movement or height change; at most a short fade.
+     * Read live, so changing the system setting applies at once.
+     * ────────────────────────────────────────── */
+
+    var REDUCE_MQ = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+    var EASE_OUT = 'cubic-bezier(0.215, 0.61, 0.355, 1)';
+    var EASE_OUT_STRONG = 'cubic-bezier(0.23, 1, 0.32, 1)';
+    var TINT = 'rgba(53, 111, 138, 0.16)';
+
+    function motionOK() {
+        return !(REDUCE_MQ && REDUCE_MQ.matches);
+    }
+
+    function canAnimate(el) {
+        return !!el && typeof el.animate === 'function';
+    }
+
+    /** Stop whatever motion this helper last started on el (rapid clicks). */
+    function stopAnim(el) {
+        if (el && el._ptkAnim) {
+            var a = el._ptkAnim;
+            el._ptkAnim = null;
+            a.cancel();
+        }
+    }
+
+    /**
+     * Grow el open from nothing to its natural height, fading in and
+     * settling `drift` px upward. el must already be visible.
+     * @return {Animation|null}
+     */
+    function growIn(el, duration, drift) {
+        if (!canAnimate(el)) {
+            return null;
+        }
+        stopAnim(el);
+        var a;
+        if (!motionOK()) {
+            a = el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, easing: 'ease' });
+        } else {
+            var h = el.getBoundingClientRect().height;
+            el.style.overflow = 'hidden';
+            a = el.animate([
+                { height: '0px', opacity: 0, transform: 'translateY(' + (drift || 0) + 'px)' },
+                { height: h + 'px', opacity: 1, transform: 'none' }
+            ], { duration: duration || 240, easing: EASE_OUT_STRONG });
+        }
+        el._ptkAnim = a;
+        var clear = function () {
+            el.style.overflow = '';
+            if (el._ptkAnim === a) {
+                el._ptkAnim = null;
+            }
+        };
+        a.onfinish = clear;
+        a.oncancel = clear;
+        return a;
+    }
+
+    /** Close el up to nothing, then call done(). Instant with reduced motion. */
+    function shrinkOut(el, duration, done) {
+        if (!canAnimate(el) || !motionOK()) {
+            done();
+            return;
+        }
+        stopAnim(el);
+        var h = el.getBoundingClientRect().height;
+        el.style.overflow = 'hidden';
+        var a = el.animate([
+            { height: h + 'px', opacity: 1 },
+            { height: '0px', opacity: 0 }
+        ], { duration: duration || 180, easing: EASE_OUT, fill: 'forwards' });
+        el._ptkAnim = a;
+        a.onfinish = function () {
+            el.style.overflow = '';
+            if (el._ptkAnim === a) {
+                el._ptkAnim = null;
+            }
+            done();
+            a.cancel(); // drop the held end frame; done() has hidden or removed el
+        };
+        a.oncancel = function () {
+            el.style.overflow = '';
+        };
+    }
+
+    /** A soft teal wash that fades away: "here's the thing that just changed". Colour only, so it stays under reduced motion (shorter). */
+    function tintFlash(el) {
+        if (!canAnimate(el)) {
+            return;
+        }
+        var end = window.getComputedStyle(el).backgroundColor;
+        el.animate([{ backgroundColor: TINT }, { backgroundColor: end }], {
+            duration: motionOK() ? 1200 : 600,
+            easing: 'ease-out'
+        });
+    }
+
+    /** Run fn when animation a ends (or now, if there's none). */
+    function afterAnim(a, fn) {
+        if (a && a.finished && typeof a.finished.then === 'function') {
+            a.finished.then(fn, fn);
+        } else {
+            fn();
+        }
+    }
+
+    /** One polite live region for short "it worked" words (Copied, Removed). */
+    function announce(text) {
+        var $live = $('#ptk-nl-live');
+        if (!$live.length) {
+            $live = $('<div id="ptk-nl-live" class="screen-reader-text" role="status" aria-live="polite"></div>').appendTo('body');
+        }
+        $live.text('');
+        setTimeout(function () {
+            $live.text(text);
+        }, 50);
+    }
 
     /* ──────────────────────────────────────────
      * Boot
@@ -348,6 +479,13 @@
         if (!$msg.length || $msg.attr('id') !== msgId) {
             $msg = $('<p class="ptk-nl-field-error-msg" role="alert"></p>').attr('id', msgId);
             $field.after($msg);
+            // Only when the message is new, never on each keystroke after.
+            if (canAnimate($msg[0])) {
+                $msg[0].animate(motionOK()
+                    ? [{ opacity: 0, transform: 'translateY(-4px)' }, { opacity: 1, transform: 'none' }]
+                    : [{ opacity: 0 }, { opacity: 1 }],
+                    { duration: motionOK() ? 180 : 100, easing: EASE_OUT });
+            }
         }
         $msg.text(fieldMessage($field));
 
@@ -635,10 +773,17 @@
             $button.data('ptkCopyLabel', label);
 
             function done(ok) {
-                $button.text(ok ? 'Copied!' : 'Press Ctrl+C (or \u2318C) to copy');
-                setTimeout(function () {
-                    $button.text(label);
-                }, 2000);
+                // Keep the button's width so the shorter word doesn't shift things.
+                $button.css('min-width', $button.outerWidth() + 'px');
+                $button.text(ok ? 'Copied \u2713' : 'Press Ctrl+C (or \u2318C) to copy')
+                    .toggleClass('is-copied', !!ok);
+                if (ok) {
+                    announce('Copied');
+                }
+                clearTimeout($button.data('ptkCopyTimer'));
+                $button.data('ptkCopyTimer', setTimeout(function () {
+                    $button.text(label).removeClass('is-copied').css('min-width', '');
+                }, 2000));
             }
 
             if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -818,6 +963,7 @@
      */
     function showStep(n, moveFocus) {
         n = Math.min(LAST_STEP, Math.max(FIRST_STEP, n));
+        var previousStep = currentStep;
         currentStep = n;
 
         var $wizard = $('.ptk-nl-wizard');
@@ -850,7 +996,24 @@
         // Point the preview at what this step is about, so the connection
         // between "the form here" and "the newsletter there" is visible
         // rather than something the volunteer has to work out.
-        setHighlight(typesForStep(n));
+        setHighlight(typesForStep(n), !!moveFocus);
+
+        // 4.38.0: the new step fades in, drifting 8px from the side you're
+        // heading to (one step at a time; a longer jump just fades). Only
+        // when the volunteer moved -- never on page load. The old step is
+        // hidden at once so two tall steps never overlap.
+        if (moveFocus && previousStep !== n) {
+            var dx = Math.abs(n - previousStep) === 1 ? (n > previousStep ? 8 : -8) : 0;
+            $wizard.find('[data-step="' + n + '"]').filter(':visible').each(function () {
+                if (!canAnimate(this)) {
+                    return;
+                }
+                this.animate(motionOK()
+                    ? [{ opacity: 0, transform: 'translateX(' + dx + 'px)' }, { opacity: 1, transform: 'none' }]
+                    : [{ opacity: 0 }, { opacity: 1 }],
+                    { duration: motionOK() ? 200 : 120, easing: EASE_OUT });
+            });
+        }
 
         // Focus management: land keyboard/screen-reader users on the new
         // step's heading so they know where they ended up. Must stay after
@@ -1046,6 +1209,30 @@
             return;
         }
 
+        // 4.38.0: after the first write, swap only the body. Rebuilding the
+        // whole document re-fetched the fonts on every edit, so the preview
+        // blinked and could jump. The newsletter HTML carries no scripts,
+        // so nothing is lost. The marker goes if previewWrap() ever gives
+        // the iframe a fresh document, and then we write in full again.
+        if (doc.body && doc.body.getAttribute('data-ptk-live') === '1') {
+            var panel = $('.ptk-nl-preview')[0];
+            var keep = panel ? panel.scrollTop : 0;
+            doc.body.innerHTML = html;
+            applyHighlight();
+            scalePreview();
+            if (panel) {
+                panel.scrollTop = keep;
+            }
+            // No load event for a body swap: re-fit as each new image lands.
+            var imgs = doc.body.querySelectorAll('img');
+            for (var k = 0; k < imgs.length; k++) {
+                if (!imgs[k].complete) {
+                    imgs[k].addEventListener('load', scalePreview, { once: true });
+                }
+            }
+            return;
+        }
+
         doc.open();
         doc.write(
             '<!DOCTYPE html><html><head><meta charset="utf-8">' +
@@ -1054,7 +1241,7 @@
             // Hand-made's handwriting + rounded body fonts.
             '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Nunito:wght@400;500;700;800&display=swap">' +
             '<style>' + PREVIEW_STYLE + '</style></head>' +
-            '<body style="margin:0;width:' + PREVIEW_WIDTH + 'px">' + html + '</body></html>'
+            '<body data-ptk-live="1" style="margin:0;width:' + PREVIEW_WIDTH + 'px">' + html + '</body></html>'
         );
         doc.close();
 
@@ -1193,10 +1380,48 @@
         return types;
     }
 
-    /** Outline these block types in the preview (replacing any previous). */
-    function setHighlight(types) {
+    /**
+     * Outline these block types in the preview (replacing any previous).
+     * With follow, also bring that section into view in the preview column
+     * (4.38.0) -- used when the volunteer changes step or moves into a
+     * different section, never on a refresh.
+     */
+    function setHighlight(types, follow) {
         highlightTypes = types || [];
         applyHighlight();
+        if (follow) {
+            followHighlight();
+        }
+    }
+
+    var lastFollowed = '';
+
+    /** Scroll the preview column (not the page) so the outlined section shows. */
+    function followHighlight() {
+        var key = highlightTypes.join(',');
+        if (!key || key === lastFollowed) {
+            return;
+        }
+        lastFollowed = key;
+        var doc = previewDoc();
+        var frame = previewFrame();
+        var panel = $('.ptk-nl-preview')[0];
+        if (!doc || !frame || !panel || panel.scrollHeight <= panel.clientHeight + 1) {
+            return; // On phones the preview doesn't scroll itself; leave the page alone.
+        }
+        var el = doc.querySelector('.ptk-nl-hi');
+        if (!el) {
+            return;
+        }
+        var scale = frame.getBoundingClientRect().width / PREVIEW_WIDTH || 1;
+        var r = el.getBoundingClientRect();
+        var frameTop = frame.getBoundingClientRect().top - panel.getBoundingClientRect().top + panel.scrollTop;
+        var top = frameTop + r.top * scale;
+        var bottom = top + r.height * scale;
+        if (top >= panel.scrollTop && bottom <= panel.scrollTop + panel.clientHeight) {
+            return; // Already in view.
+        }
+        panel.scrollTo({ top: Math.max(0, top - 16), behavior: motionOK() ? 'smooth' : 'auto' });
     }
 
     /**
@@ -1245,7 +1470,7 @@
         // finer-grained answer to "which bit is this?" than the step alone.
         $(document).on('focusin', '#ptk-nl-blocks [data-field]', function () {
             var type = $(this).closest('.ptk-nl-block').attr('data-type');
-            setHighlight(type ? [type] : []);
+            setHighlight(type ? [type] : [], true);
         });
 
         // Leaving a field hands the highlight back to the step, so the
@@ -1444,8 +1669,8 @@
                 return;
             }
             var $newRow = addRow($rowsContainer, null);
-            if ($newRow && $newRow.hasClass('ptk-nl-row--collapsible')) {
-                expandRow($newRow, true);
+            if ($newRow) {
+                revealNewRow($newRow);
             }
             serializeAndPreview();
             updateEventsActionState();
@@ -1531,25 +1756,40 @@
         $row.find('> .ptk-nl-row-head .ptk-nl-row-head-text').text(text || $row.attr('data-row-blank'));
     }
 
-    function collapseRow($row) {
+    function collapseRow($row, animate) {
         $row.addClass('is-collapsed');
         $row.find('> .ptk-nl-row-head').attr('aria-expanded', 'false')
             .find('.ptk-nl-row-head-action').text('Edit');
-        $row.find('> .ptk-nl-row-body').prop('hidden', true);
+        var $body = $row.find('> .ptk-nl-row-body');
+        if (animate) {
+            shrinkOut($body[0], 160, function () {
+                if ($row.hasClass('is-collapsed')) {
+                    $body.prop('hidden', true);
+                }
+            });
+        } else {
+            stopAnim($body[0]);
+            $body.prop('hidden', true);
+        }
     }
 
     /**
      * Open one row and close the others in its list. With focusFirst, put
      * the cursor in its first visible field (a row the volunteer just added).
      */
-    function expandRow($row, focusFirst) {
+    function expandRow($row, focusFirst, animate) {
         $row.siblings('.ptk-nl-row--collapsible').not('.is-collapsed').each(function () {
-            collapseRow($(this));
+            collapseRow($(this), animate);
         });
         $row.removeClass('is-collapsed');
         $row.find('> .ptk-nl-row-head').attr('aria-expanded', 'true')
             .find('.ptk-nl-row-head-action').text('Close');
-        $row.find('> .ptk-nl-row-body').prop('hidden', false);
+        var $body = $row.find('> .ptk-nl-row-body');
+        stopAnim($body[0]);
+        $body.prop('hidden', false);
+        if (animate) {
+            growIn($body[0], 220, 0);
+        }
         if (focusFirst) {
             var $first = $row.find('> .ptk-nl-row-body').find('input:not([type="hidden"]), textarea').first();
             if ($first.length) {
@@ -1566,13 +1806,36 @@
             e.preventDefault();
             var $row = $(this).closest('.ptk-nl-row');
             if ($row.hasClass('is-collapsed')) {
-                expandRow($row, false);
+                expandRow($row, false, true);
             } else {
-                collapseRow($row);
+                collapseRow($row, true);
             }
         });
         $(document).on('input change', '.ptk-nl-row--collapsible [data-field]', function () {
             refreshRowHead($(this).closest('.ptk-nl-row--collapsible'));
+        });
+    }
+
+    /**
+     * A row the volunteer just asked for (4.38.0): it opens, grows into
+     * place, scrolls into view once it's full size, gets a brief teal wash,
+     * and the cursor lands in its first box.
+     */
+    function revealNewRow($row) {
+        var row = $row[0];
+        if ($row.hasClass('ptk-nl-row--collapsible')) {
+            expandRow($row, false, false);
+        }
+        var a = growIn(row, 240, 6);
+        tintFlash(row);
+        var $first = $row.find('input:not([type="hidden"]), textarea').filter(':visible').first();
+        if ($first.length) {
+            $first[0].focus({ preventScroll: true });
+        }
+        afterAnim(a, function () {
+            if (row.scrollIntoView) {
+                row.scrollIntoView({ block: 'nearest', behavior: motionOK() ? 'smooth' : 'auto' });
+            }
         });
     }
 
@@ -1581,10 +1844,77 @@
         // load, without needing to wire each clone individually.
         $(document).on('click', '.ptk-nl-remove-row', function (e) {
             e.preventDefault();
-            $(this).closest('[data-row]').remove();
+            removeRowWithUndo($(this).closest('[data-row]'));
+        });
+    }
+
+    /**
+     * Remove a row, with a way back (4.38.0). The row leaves the newsletter
+     * at once (the data stays honest), and in its place a small note says
+     * what went, with an Undo button, for 8 seconds. The note shrinks from
+     * the row's height to its own, so nothing below jumps.
+     */
+    function removeRowWithUndo($row) {
+        if (!$row.length) {
+            return;
+        }
+        var row = $row[0];
+        stopAnim(row);
+        var name = $row.hasClass('ptk-nl-row--collapsible')
+            ? $.trim($row.find('> .ptk-nl-row-head .ptk-nl-row-head-text').text())
+            : '';
+        var said = name && name !== $row.attr('data-row-blank')
+            ? '\u201c' + name + '\u201d removed.'
+            : 'Removed.';
+        var $chip = $('<div class="ptk-nl-undo-chip"></div>')
+            .append($('<span class="ptk-nl-undo-text"></span>').text(said))
+            .append($('<button type="button" class="button-link ptk-nl-undo-btn">Undo</button>')
+                .attr('aria-label', 'Undo: ' + said));
+        var rowHeight = row.getBoundingClientRect().height;
+
+        $row.after($chip);
+        $row.detach();
+        serializeAndPreview();
+        updateEventsActionState();
+        updateStoriesActionState();
+        announce(said + ' Undo is available for a few seconds.');
+
+        var chip = $chip[0];
+        if (motionOK() && canAnimate(chip)) {
+            var h = chip.getBoundingClientRect().height;
+            chip.animate([{ height: rowHeight + 'px', opacity: 0.4 }, { height: h + 'px', opacity: 1 }],
+                { duration: 180, easing: EASE_OUT });
+        }
+        $chip.find('.ptk-nl-undo-btn').trigger('focus');
+
+        var timer = setTimeout(function () {
+            var hadFocus = $.contains(chip, document.activeElement);
+            shrinkOut(chip, 160, function () {
+                var $add = $chip.closest('.ptk-nl-block').find('.ptk-nl-add').first();
+                $chip.remove();
+                if (hadFocus && $add.length) {
+                    $add.trigger('focus');
+                }
+            });
+        }, 8000);
+
+        $chip.on('click', '.ptk-nl-undo-btn', function (e) {
+            e.preventDefault();
+            clearTimeout(timer);
+            stopAnim(chip);
+            $chip.replaceWith($row);
             serializeAndPreview();
             updateEventsActionState();
             updateStoriesActionState();
+            refreshRowHead($row);
+            growIn(row, 220, 0);
+            tintFlash(row);
+            announce('Put back.');
+            var $head = $row.find('> .ptk-nl-row-head');
+            var $target = $head.length ? $head : $row.find('input:not([type="hidden"]), textarea').filter(':visible').first();
+            if ($target.length) {
+                $target[0].focus({ preventScroll: true });
+            }
         });
     }
 
@@ -2357,7 +2687,7 @@
      * @param {boolean} animate Slide moved rows to their new places.
      * @return {boolean} Whether anything moved.
      */
-    function sortEventRows(animate) {
+    function sortEventRows(animate, editedRow) {
         var $container = $('#ptk-nl-blocks > .ptk-nl-block[data-type="events"] [data-rows-for="rows"]').first();
         if (!$container.length) {
             return false;
@@ -2410,6 +2740,11 @@
                 );
             });
         }
+        // 4.38.0: a brief teal wash on the row whose date was just changed,
+        // so the eye can find where it landed.
+        if (animate && editedRow && document.contains(editedRow)) {
+            tintFlash(editedRow);
+        }
         return true;
     }
 
@@ -2428,10 +2763,11 @@
 
     function bindEventSort() {
         $(document).on('focusout', '#ptk-nl-blocks > .ptk-nl-block[data-type="events"] [data-rows-for="rows"] [data-field="date"]', function () {
+            var editedRow = $(this).closest('[data-row]')[0];
             // Next tick: let focus land on whatever the volunteer moved to
             // first, so sortEventRows() can keep it there.
             setTimeout(function () {
-                if (sortEventRows(true)) {
+                if (sortEventRows(true, editedRow)) {
                     serializeAndPreview();
                     announceEventSort();
                 }

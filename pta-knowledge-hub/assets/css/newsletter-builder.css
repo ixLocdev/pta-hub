@@ -2026,3 +2026,81 @@ body.ptk-hub-look .ptk-nl-block .ptk-fold-summary {
         white-space: nowrap;
     }
 }
+
+/* ════════════════════════════════════════════════════════════════════
+   4.38.0 -- motion (audit 2026-12-03, docs/audits/2026-12-03-builder).
+   The JS side (growIn / shrinkOut / tintFlash) handles rows, steps and the
+   preview. Here: the Undo note, Copied, folds, and the after-save notice.
+   Everything that moves is inside prefers-reduced-motion: no-preference.
+   ════════════════════════════════════════════════════════════════════ */
+
+/* "“Book Fair” removed.  Undo" -- sits where the row was. Full border. */
+.ptk-nl-undo-chip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 44px;
+    padding: 6px 16px;
+    border: 1px dashed #c9d3d8;
+    border-radius: 8px;
+    background: #ffffff;
+    font-size: 15px;
+    color: #4b5563;
+}
+.ptk-nl-undo-btn.button-link {
+    min-height: 32px;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+/* Copied ✓ -- the whole button turns a soft green, not just its word. */
+body.ptk-hub-look .ptk-nl-wizard .button.is-copied,
+.button.is-copied {
+    background: #e6f4ea;
+    border-color: #9cc9aa;
+    color: #1e5a2f;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    body.ptk-hub-look .ptk-nl-wizard .button,
+    body.ptk-hub-look .ptk-nl-step-link,
+    body.ptk-hub-look .ptk-nl-step-num {
+        transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+    }
+
+    /* Folds open and close smoothly where the browser can (Chrome 131+);
+       elsewhere they simply open, as before. A small clip margin keeps
+       focus rings at the edges from being cut off. */
+    body.ptk-hub-look .ptk-nl-wizard {
+        interpolate-size: allow-keywords;
+    }
+    body.ptk-hub-look .ptk-nl-wizard details.ptk-fold::details-content {
+        block-size: 0;
+        overflow: clip;
+        overflow-clip-margin: 6px;
+        transition: block-size 220ms cubic-bezier(0.23, 1, 0.32, 1), content-visibility 220ms allow-discrete;
+    }
+    body.ptk-hub-look .ptk-nl-wizard details.ptk-fold[open]::details-content {
+        block-size: auto;
+    }
+
+    /* After a save: the message settles in once, and NOT SENT YET is
+       pressed on like a rubber stamp. These only exist on the page that
+       follows a save, so this never repeats while you work. */
+    body.ptk-hub-look .ptk-nl-msg {
+        animation: ptk-nl-settle 200ms cubic-bezier(0.23, 1, 0.32, 1) both;
+    }
+    body.ptk-hub-look .ptk-nl-msg .ptk-stamp {
+        animation: ptk-nl-stamp 220ms cubic-bezier(0.23, 1, 0.32, 1) 120ms both;
+    }
+}
+
+@keyframes ptk-nl-settle {
+    from { opacity: 0; transform: translateY(-8px); }
+    to   { opacity: 1; transform: none; }
+}
+@keyframes ptk-nl-stamp {
+    from { opacity: 0; transform: rotate(-3deg) scale(1.12); }
+    to   { opacity: 1; transform: rotate(-3deg) scale(1); }
+}
