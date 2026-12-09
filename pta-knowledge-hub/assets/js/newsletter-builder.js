@@ -1784,6 +1784,13 @@
         $result.append($('<p></p>').text(parsed.ok
             ? 'Filled in. Read it over and change anything you like.'
             : 'Couldn’t sort this into parts, so it all went into the story box. Check it over.'));
+        if (parsed.note) {
+            // 4.40.1: the AI's warning (a date already passed, say) is for the
+            // volunteer, never for the story.
+            $result.append($('<p class="ptk-nl-ai-note"></p>')
+                .append($('<strong></strong>').text('Your AI says: '))
+                .append(document.createTextNode(parsed.note)));
+        }
 
         var $events = $('#ptk-nl-blocks > .ptk-nl-block[data-type="events"] [data-rows-for="rows"]').first();
         var eventName = parsed.event || parsed.headline;
@@ -1794,7 +1801,8 @@
                     .data('ptkAiEvent', { date: parsed.date, title: eventName })
             );
         }
-        announce(parsed.ok ? 'Story filled in.' : 'Answer added to the story box.');
+        announce((parsed.ok ? 'Story filled in.' : 'Answer added to the story box.') +
+            (parsed.note ? ' Your AI says: ' + parsed.note : ''));
     }
 
     /* ------------------------------------------------------------------

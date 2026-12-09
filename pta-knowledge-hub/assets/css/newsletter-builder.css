@@ -2161,6 +2161,7 @@ body.ptk-hub-look .ptk-nl-wizard .button.is-copied,
 .ptk-nl-ai-confirm p { flex-basis: 100%; margin: 0; font-size: 15px; }
 .ptk-nl-ai-result p { margin: 10px 0 0; font-size: 15px; color: #1e5a2f; }
 .ptk-nl-ai-result .button { margin-top: 10px; }
+.ptk-nl-ai-result .ptk-nl-ai-note { padding: 10px 12px; border: 1px solid #BD8437; border-radius: 6px; background: #FFFBF2; color: #96692B; }
 
 /* ── 4.40.0 Bold / Link / Bullets above the story boxes ──
    A quiet row joined to the top of its box: one full border around the
