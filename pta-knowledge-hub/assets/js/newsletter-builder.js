@@ -3861,6 +3861,7 @@
             }
             var $row = addRow($rowsContainer, {
                 date: ev.start,
+                end: ev.end && ev.end !== ev.start ? ev.end : '',
                 title: stripEmoji(ev.title),
                 desc: calEventDetail(ev)
             });

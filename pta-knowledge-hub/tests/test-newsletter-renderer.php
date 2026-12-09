@@ -198,6 +198,15 @@ ptk_test_ok( strpos( $ev, ">What's coming up<" ) !== false, 'events heading is "
 ptk_test_ok( strpos( $ev, '>Monday<' ) !== false, 'weekday renders under the numeral' );
 ptk_test_ok( strpos( $ev, 'data-event-row' ) !== false && strpos( $ev, 'data-event-numeral' ) !== false, 'rows and numerals carry hooks for the relabel script' );
 ptk_test_ok( strpos( $ev, '#a51d23' ) === false, 'a past date is never red' );
+$multi = PTK_Newsletter_Renderer::render(
+    array( array( 'type' => 'events', 'data' => array( 'rows' => array(
+        array( 'date' => '2026-11-16', 'end' => '2026-11-18', 'title' => 'Book Fair', 'desc' => 'All day -- through Wed, Nov 18' ),
+    ) ) ) ),
+    array( 'issue' => 49, 'date' => '2026-11-15', 'today' => '2026-11-17', 'theme' => 'harbor-navy', 'logo_url' => '', 'school_name' => 'NE' )
+);
+ptk_test_ok( strpos( $multi, 'data-event-end="2026-11-18"' ) !== false, 'an event over several days carries its last day for the relabel script' );
+ptk_test_ok( strpos( $multi, '>This week<' ) !== false && strpos( $multi, '>Past<' ) === false && strpos( $multi, 'opacity:0.45' ) === false, 'an event still running is This week, not faded' );
+ptk_test_ok( strpos( $ev, 'data-event-end' ) === false, 'one-day events have no data-event-end' );
 ptk_test_ok( strpos( $ev, 'opacity:0.45' ) !== false, 'a past row is faded' );
 ptk_test_ok( strpos( $ev, 'border-top:1px solid #111' ) === false, 'no strong line on the first row; the § rule is the strong line' );
 ptk_test_ok( strpos( $ev, 'lining-nums tabular-nums' ) !== false, 'numerals use lining figures' );

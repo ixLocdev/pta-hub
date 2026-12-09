@@ -2195,6 +2195,8 @@ class PTK_Newsletter_Builder {
                     <div class="ptk-nl-row" data-row>
                         <!-- Round 5: which post (if any) this row was imported from -- see the note on TYPE_EVENTS in class-newsletter-data.php. -->
                         <input type="hidden" data-field="source_post" value="0">
+                        <!-- Last day of an event over several days, from the calendar import. -->
+                        <input type="hidden" data-field="end" value="">
                         <div class="ptk-nl-field-group">
                             <label><?php echo self::fl( 'events', 'date', 'Date' ); ?></label>
                             <input type="date" data-field="date">

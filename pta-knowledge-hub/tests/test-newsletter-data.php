@@ -29,6 +29,15 @@ ptk_test_ok( end( $ctypes ) === 'footer', 'sanitize appends footer if missing' )
 ptk_test_ok( ! in_array( 'evil', $ctypes, true ), 'sanitize drops unknown block types' );
 $eventRow = $clean[ array_search( 'events', $ctypes, true ) ]['data']['rows'][0];
 ptk_test_ok( strpos( $eventRow['title'], '<script>' ) === false, 'sanitize strips scripts from titles' );
+$ends = PTK_Newsletter_Data::sanitize_blocks( array( array( 'type' => 'events', 'data' => array( 'rows' => array(
+    array( 'date' => '2026-11-16', 'end' => '2026-11-18', 'title' => 'Book Fair' ),
+    array( 'date' => '2026-11-16', 'end' => '2026-11-16', 'title' => 'Same day' ),
+    array( 'date' => '2026-11-16', 'end' => '2026-11-10', 'title' => 'Before' ),
+    array( 'date' => '2026-11-16', 'end' => 'soon', 'title' => 'Garbage' ),
+    array( 'date' => '2026-11-16', 'title' => 'None' ),
+) ) ) ) );
+$endRows = $ends[ array_search( 'events', array_column( $ends, 'type' ), true ) ]['data']['rows'];
+ptk_test_ok( array_column( $endRows, 'end' ) === array( '2026-11-18', '', '', '', '' ), 'a last day is kept only when it comes after the first day' );
 
 // sanitize_blocks() handles non-scalar (array) leaf fields without warnings.
 $hostile = array(

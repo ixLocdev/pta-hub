@@ -210,7 +210,7 @@ class PTK_Newsletter_Handmade {
                 . 'padding:0 8px;transform:rotate(-2deg);';
 
             $in .= '<div style="min-width:0;">';
-            $in .= '<span data-event-date="' . esc_attr( $row['date'] ) . '" data-default="' . esc_attr( $row['label'] ) . '" style="' . esc_attr( $chip_style ) . '">' . esc_html( $row['label'] ) . '</span>';
+            $in .= '<span data-event-date="' . esc_attr( $row['date'] ) . '"' . ( ! empty( $row['end'] ) ? ' data-event-end="' . esc_attr( $row['end'] ) . '"' : '' ) . ' data-default="' . esc_attr( $row['label'] ) . '" style="' . esc_attr( $chip_style ) . '">' . esc_html( $row['label'] ) . '</span>';
             $in .= '<div style="font-weight:800;font-size:17px;line-height:1.3;margin-top:2px;">' . esc_html( $row['title'] ) . '</div>';
             $sub = $row['desc_html'];
             if ( '' !== $row['weekday'] ) {
