@@ -3167,6 +3167,12 @@
     }
 
     function bindEventSort() {
+        // A date typed by hand is a one-day date: drop the last day the
+        // calendar import gave the old date, or the row would stay
+        // "This week" for an event that is not running any more.
+        $(document).on('change', '#ptk-nl-blocks > .ptk-nl-block[data-type="events"] [data-rows-for="rows"] [data-field="date"]', function () {
+            $(this).closest('[data-row]').find('[data-field="end"]').val('');
+        });
         $(document).on('focusout', '#ptk-nl-blocks > .ptk-nl-block[data-type="events"] [data-rows-for="rows"] [data-field="date"]', function () {
             var editedRow = $(this).closest('[data-row]')[0];
             // Next tick: let focus land on whatever the volunteer moved to
